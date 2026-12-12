@@ -29,7 +29,7 @@ from curobo.geom.sdf.world import (
 from curobo.geom.types import Mesh, WorldConfig
 from curobo.types.math import Pose
 from curobo.util.logger import log_error, log_info, log_warn
-from curobo.util.warp import init_warp, warp_support_bvh_constructor_type
+from curobo.util.warp import init_warp, warp_has_gpu, warp_support_bvh_constructor_type
 
 
 @dataclass(frozen=True)
@@ -64,7 +64,13 @@ class WorldMeshCollision(WorldPrimitiveCollision):
         self._env_n_mesh = None
         self._mesh_tensor_list = None
         self._env_mesh_names = None
-        self._wp_device = wp.torch.device_from_torch(self.tensor_args.device)
+        if warp_has_gpu():
+            self._wp_device = wp.device_from_torch(self.tensor_args.device)
+        else:
+            # warp runtime has no GPU backend (e.g. warp-lang without HIP support
+            # next to a ROCm PyTorch build): build meshes on the warp CPU device so
+            # that sdf kernels launched through warp_launch_compat can query them.
+            self._wp_device = wp.get_device("cpu")
         self._wp_mesh_cache = {}  # stores warp meshes across environments
 
         super().__init__(config)
