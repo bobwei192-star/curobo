@@ -34,14 +34,20 @@
 // #include <cuda_fp16.h>
 // #include <helper_cuda.h>
 
+#if defined(USE_ROCM)
+typedef unsigned long long warp_mask_t; // HIP 10 warp-sync builtins require a 64-bit mask
+#define FULL_MASK 0xffffffffffffffffu
+#else
+typedef unsigned warp_mask_t;
 #define FULL_MASK 0xffffffff
+#endif
 
 namespace Curobo
 {
   namespace Optimization
   {
     template<typename scalar_t, typename psum_t>
-    __inline__ __device__ void reduce(scalar_t v, int m, unsigned mask,
+    __inline__ __device__ void reduce(scalar_t v, int m, warp_mask_t mask,
                                       psum_t *data, scalar_t *result)
     {
       psum_t val = v;
@@ -73,7 +79,7 @@ namespace Curobo
 
         int elems = (m + 31) / 32;
         assert(elems <= 32);
-        unsigned mask2 = __ballot_sync(FULL_MASK, threadIdx.x < elems);
+        warp_mask_t mask2 = __ballot_sync(FULL_MASK, threadIdx.x < elems);
 
         if (threadIdx.x < elems) // only the first warp will do this work
         {
@@ -123,7 +129,7 @@ namespace Curobo
       __shared__ scalar_t result[32];
 
       assert(l1 <= 32);
-      unsigned mask = __ballot_sync(FULL_MASK, threadIdx.x < l2);
+      warp_mask_t mask = __ballot_sync(FULL_MASK, threadIdx.x < l2);
 
       if (threadIdx.x >= l2)
       {
@@ -267,7 +273,7 @@ namespace Curobo
       __shared__ scalar_t result[32];
 
       assert(l1 <= 32);
-      unsigned mask = __ballot_sync(FULL_MASK, threadIdx.x < l2);
+      warp_mask_t mask = __ballot_sync(FULL_MASK, threadIdx.x < l2);
 
       if (threadIdx.x >= l2)
       {
@@ -321,8 +327,8 @@ namespace Curobo
         // step_success[threadIdx.x]    = wolfe   * (alpha_list_elem + 0.1);
         // step_success_w1[threadIdx.x] = wolfe_1 * (alpha_list_elem + 0.1);
       }
-      unsigned msk1 = __ballot_sync(FULL_MASK, wolfe_1 & condition);
-      unsigned msk  = __ballot_sync(FULL_MASK, wolfe & condition);
+      warp_mask_t msk1 = __ballot_sync(FULL_MASK, wolfe_1 & condition);
+      warp_mask_t msk  = __ballot_sync(FULL_MASK, wolfe & condition);
 
       // get the index of the last occurance of true
       unsigned msk1_brev = __brev(msk1);
@@ -450,7 +456,7 @@ std::vector<torch::Tensor>line_search_cuda(
   AT_DISPATCH_FLOATING_TYPES(
     g_x.scalar_type(), "line_search_cu", ([&] {
     line_search_kernel_mask<scalar_t, scalar_t>
-      << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+      <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
 
       // m_idx.data_ptr<int>(),
       best_x.data_ptr<scalar_t>(), best_c.data_ptr<scalar_t>(),

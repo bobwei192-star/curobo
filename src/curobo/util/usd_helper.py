@@ -436,18 +436,25 @@ def triangulate_mesh_faces(
 
             import numpy as _np
 
+            from curobo.util.warp import warp_has_gpu
+
+            # warp may have no GPU backend (e.g. on ROCm-only machines); fall
+            # back to its CPU device in that case.
+            warp_device = "cuda" if warp_has_gpu() else "cpu"
+
             verts_np = _np.asarray(vertices, dtype=_np.float32)
             quads_np = _np.asarray(quad_list, dtype=_np.int32)
 
-            verts_wp = wp.array(verts_np, dtype=wp.vec3, device="cuda")
-            quads_wp = wp.array(quads_np, dtype=wp.vec4i, device="cuda")
-            tris_wp = wp.empty(shape=(quads_wp.shape[0] * 2,), dtype=wp.vec3i, device="cuda")
+            verts_wp = wp.array(verts_np, dtype=wp.vec3, device=warp_device)
+            quads_wp = wp.array(quads_np, dtype=wp.vec4i, device=warp_device)
+            tris_wp = wp.empty(shape=(quads_wp.shape[0] * 2,), dtype=wp.vec3i, device=warp_device)
 
             wp.launch(
                 _triangulate_quads_kernel,
                 dim=quads_wp.shape[0],
                 inputs=[verts_wp, quads_wp],
                 outputs=[tris_wp],
+                device=warp_device,
             )
 
             tris_np = tris_wp.numpy().astype(_np.int64).reshape(-1, 3)

@@ -36,7 +36,13 @@
 //#define HALF_MAX 65504.0
 //#define M 15
 //#define VDIM 175 // 25 * 7,
+#if defined(USE_ROCM)
+typedef unsigned long long warp_mask_t; // HIP 10 warp-sync builtins require a 64-bit mask
+#define FULL_MASK 0xffffffffffffffffu
+#else
+typedef unsigned warp_mask_t;
 #define FULL_MASK 0xffffffff
+#endif
 #define VOLTA_PLUS true
 namespace Curobo
 {
@@ -49,7 +55,7 @@ namespace Curobo
                                            scalar_t *result)
     {
       psum_t   val  = v;
-      unsigned mask = __ballot_sync(FULL_MASK, threadIdx.x < m);
+      warp_mask_t mask = __ballot_sync(FULL_MASK, threadIdx.x < m);
 
       val += __shfl_down_sync(mask, val, 1);
       val += __shfl_down_sync(mask, val, 2);
@@ -78,7 +84,7 @@ namespace Curobo
         __syncthreads();
 
         int elems      = (m + 31) / 32;
-        unsigned mask2 = __ballot_sync(FULL_MASK, threadIdx.x < elems);
+        warp_mask_t mask2 = __ballot_sync(FULL_MASK, threadIdx.x < elems);
 
         if (threadIdx.x / 32 == 0) // only the first warp will do this work
         {
@@ -116,7 +122,7 @@ namespace Curobo
     template<typename psum_t>
     __forceinline__ __device__ psum_t warpReduce(psum_t v,
     const int elems,
-                                                 unsigned mask)
+                                                 warp_mask_t mask)
     {
       psum_t val   = v;
       int    shift = 1;
@@ -134,7 +140,7 @@ namespace Curobo
     __forceinline__ __device__ void reduce_v1(scalar_t v, int m, psum_t *data,
                                               scalar_t *result)
     {
-      unsigned mask = __ballot_sync(FULL_MASK, threadIdx.x < m);
+      warp_mask_t mask = __ballot_sync(FULL_MASK, threadIdx.x < m);
       psum_t   val  = warpReduce(v, 32, mask);
 
       // int leader = __ffs(mask) – 1;    // select a leader lane
@@ -161,7 +167,7 @@ namespace Curobo
         __syncthreads();
 
         int elems      = (m + 31) / 32;
-        unsigned mask2 = __ballot_sync(FULL_MASK, threadIdx.x < elems);
+        warp_mask_t mask2 = __ballot_sync(FULL_MASK, threadIdx.x < elems);
 
         if (threadIdx.x / 32 == 0) // only the first warp will do this work
         {
@@ -897,15 +903,15 @@ lbfgs_cuda_fuse(torch::Tensor step_vec, torch::Tensor rho_buffer,
     
   
   if (use_shared_buffers && max_shared_increase > max_shared_base && max_shared_increase <= max_shared_allowed)
-  { 
+  {
       max_shared = max_shared_increase;
       cudaError_t result;
-      result = cudaFuncSetAttribute(selected_kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, max_shared_increase);
+      result = cudaFuncSetAttribute((const void*)selected_kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, max_shared_increase);
       if (result != cudaSuccess)
       {
        max_shared = max_shared_base;
       }
-      
+
   }
   }
   #endif
@@ -913,29 +919,44 @@ lbfgs_cuda_fuse(torch::Tensor step_vec, torch::Tensor rho_buffer,
   if (use_shared_buffers && shared_buffer_smemsize <= max_shared)
   {
 
-    selected_kernel
-      << < blocksPerGrid, threadsPerBlock, shared_buffer_smemsize, stream >> > (
-        step_vec.data_ptr<float>(),
-        rho_buffer.data_ptr<float>(),
-        y_buffer.data_ptr<float>(), s_buffer.data_ptr<float>(),
-        q.data_ptr<float>(), x_0.data_ptr<float>(),
-        grad_0.data_ptr<float>(), grad_q.data_ptr<float>(),
-        epsilon, batch_size, history_m, v_dim, stable_mode);
-      
-      
+    // Launch through a runtime-selected kernel pointer (HIP/ROCm cannot use
+    // the <<< >>> syntax for this), so use the runtime API on both CUDA and
+    // HIP builds. hipify-perl translates cudaLaunchKernel to hipLaunchKernel.
+    float* step_vec_p = step_vec.data_ptr<float>();
+    float* rho_buffer_p = rho_buffer.data_ptr<float>();
+    float* y_buffer_p = y_buffer.data_ptr<float>();
+    float* s_buffer_p = s_buffer.data_ptr<float>();
+    float* q_p = q.data_ptr<float>();
+    float* x_0_p = x_0.data_ptr<float>();
+    float* grad_0_p = grad_0.data_ptr<float>();
+    float* grad_q_p = grad_q.data_ptr<float>();
+    void* kernel_args[] = {
+      &step_vec_p, &rho_buffer_p, &y_buffer_p, &s_buffer_p,
+      &q_p, &x_0_p, &grad_0_p, &grad_q_p,
+      (void*)&epsilon, (void*)&batch_size, (void*)&history_m, (void*)&v_dim, (void*)&stable_mode
+    };
+    cudaLaunchKernel((const void*)selected_kernel, blocksPerGrid, threadsPerBlock, kernel_args,
+                     shared_buffer_smemsize, stream);
   }
-  else 
+  else
   {
 
-    stable_selected_kernel
-  << < blocksPerGrid, threadsPerBlock, smemsize, stream >> > (
-        step_vec.data_ptr<float>(),
-        rho_buffer.data_ptr<float>(),
-        y_buffer.data_ptr<float>(), s_buffer.data_ptr<float>(),
-        q.data_ptr<float>(), x_0.data_ptr<float>(),
-        grad_0.data_ptr<float>(), grad_q.data_ptr<float>(),
-        epsilon, batch_size, history_m, v_dim, stable_mode);
-  
+    float* step_vec_p = step_vec.data_ptr<float>();
+    float* rho_buffer_p = rho_buffer.data_ptr<float>();
+    float* y_buffer_p = y_buffer.data_ptr<float>();
+    float* s_buffer_p = s_buffer.data_ptr<float>();
+    float* q_p = q.data_ptr<float>();
+    float* x_0_p = x_0.data_ptr<float>();
+    float* grad_0_p = grad_0.data_ptr<float>();
+    float* grad_q_p = grad_q.data_ptr<float>();
+    void* stable_kernel_args[] = {
+      &step_vec_p, &rho_buffer_p, &y_buffer_p, &s_buffer_p,
+      &q_p, &x_0_p, &grad_0_p, &grad_q_p,
+      (void*)&epsilon, (void*)&batch_size, (void*)&history_m, (void*)&v_dim, (void*)&stable_mode
+    };
+    cudaLaunchKernel((const void*)stable_selected_kernel, blocksPerGrid, threadsPerBlock, stable_kernel_args,
+                     smemsize, stream);
+
   }
 
 

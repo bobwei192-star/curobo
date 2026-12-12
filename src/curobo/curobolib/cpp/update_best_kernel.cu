@@ -119,7 +119,7 @@ update_best_cuda(torch::Tensor best_cost, torch::Tensor best_q,
   AT_DISPATCH_FLOATING_TYPES(
     cost.scalar_type(), "update_best_cu", ([&] {
     update_best_kernel<scalar_t>
-      << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+      <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
       best_cost.data_ptr<scalar_t>(), best_q.data_ptr<scalar_t>(),
       best_iteration.data_ptr<int16_t>(),
       current_iteration.data_ptr<int16_t>(),

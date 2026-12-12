@@ -24,6 +24,12 @@
 #define GOALSET 2
 #define BATCH_GOALSET 3
 
+#if defined(USE_ROCM)
+typedef unsigned long long warp_mask_t; // HIP 10 warp-sync builtins require a 64-bit mask
+#else
+typedef unsigned warp_mask_t;
+#endif
+
 namespace Curobo
 {
   namespace Geometry
@@ -222,13 +228,13 @@ namespace Curobo
 
       // Perform warp-wide reductions
       // Optimization: Skip the reduction if all the values are zero
-      unsigned zero_mask = __ballot_sync(
-        0xffffffff, max_d.d != 0.0); // we expect most values to be 0. So,
+      warp_mask_t zero_mask = __ballot_sync(
+        0xffffffffffffffffu, max_d.d != 0.0); // we expect most values to be 0. So,
 
       // zero_mask should be 0 in the common case.
       if (zero_mask != 0)            // some of the values are non-zero
       {
-        unsigned mask = __ballot_sync(0xffffffff, threadIdx.x < blockDim.x);
+        warp_mask_t mask = __ballot_sync(0xffffffffffffffffu, threadIdx.x < blockDim.x);
 
         if (threadIdx.x < blockDim.x)
         {
@@ -422,14 +428,14 @@ namespace Curobo
       {
         // Perform warp-wide reductions
         // Optimization: Skip the reduction if all the values are zero
-        unsigned zero_mask = __ballot_sync(
-          0xffffffff,
+        warp_mask_t zero_mask = __ballot_sync(
+          0xffffffffffffffffu,
           max_d[l].d != 0.0); // we expect most values to be 0. So, zero_mask
 
         // should be 0 in the common case.
         if (zero_mask != 0)   // some of the values are non-zero
         {
-          unsigned mask = __ballot_sync(0xffffffff, threadIdx.x < blockDim.x);
+          warp_mask_t mask = __ballot_sync(0xffffffffffffffffu, threadIdx.x < blockDim.x);
 
           if (threadIdx.x < blockDim.x)
           {
@@ -576,7 +582,7 @@ std::vector<torch::Tensor>self_collision_distance(
       AT_DISPATCH_FLOATING_TYPES(
         robot_spheres.scalar_type(), "self_collision_distance", ([&] {
         self_collision_distance_kernel7<scalar_t, 1, nbpb>
-          << < blocksPerGrid, threadsPerBlock, smemSize, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, smemSize, stream >>> (
           out_distance.data_ptr<scalar_t>(),
           out_vec.data_ptr<scalar_t>(),
           sparse_index.data_ptr<uint8_t>(),
@@ -593,7 +599,7 @@ std::vector<torch::Tensor>self_collision_distance(
       AT_DISPATCH_FLOATING_TYPES(
         robot_spheres.scalar_type(), "self_collision_distance", ([&] {
         self_collision_distance_kernel7<scalar_t, 2, nbpb>
-          << < blocksPerGrid, threadsPerBlock, smemSize, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, smemSize, stream >>> (
           out_distance.data_ptr<scalar_t>(),
           out_vec.data_ptr<scalar_t>(),
           sparse_index.data_ptr<uint8_t>(),
@@ -610,7 +616,7 @@ std::vector<torch::Tensor>self_collision_distance(
       AT_DISPATCH_FLOATING_TYPES(
         robot_spheres.scalar_type(), "self_collision_distance", ([&] {
         self_collision_distance_kernel7<scalar_t, 4, nbpb>
-          << < blocksPerGrid, threadsPerBlock, smemSize, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, smemSize, stream >>> (
           out_distance.data_ptr<scalar_t>(),
           out_vec.data_ptr<scalar_t>(),
           sparse_index.data_ptr<uint8_t>(),
@@ -626,7 +632,7 @@ std::vector<torch::Tensor>self_collision_distance(
       AT_DISPATCH_FLOATING_TYPES(
         robot_spheres.scalar_type(), "self_collision_distance", ([&] {
         self_collision_distance_kernel7<scalar_t, 8, nbpb>
-          << < blocksPerGrid, threadsPerBlock, smemSize, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, smemSize, stream >>> (
           out_distance.data_ptr<scalar_t>(),
           out_vec.data_ptr<scalar_t>(),
           sparse_index.data_ptr<uint8_t>(),
@@ -642,7 +648,7 @@ std::vector<torch::Tensor>self_collision_distance(
       AT_DISPATCH_FLOATING_TYPES(
         robot_spheres.scalar_type(), "self_collision_distance", ([&] {
         self_collision_distance_kernel7<scalar_t, 32, nbpb>
-          << < blocksPerGrid, threadsPerBlock, smemSize, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, smemSize, stream >>> (
           out_distance.data_ptr<scalar_t>(),
           out_vec.data_ptr<scalar_t>(),
           sparse_index.data_ptr<uint8_t>(),
@@ -658,7 +664,7 @@ std::vector<torch::Tensor>self_collision_distance(
       AT_DISPATCH_FLOATING_TYPES(
         robot_spheres.scalar_type(), "self_collision_distance", ([&] {
         self_collision_distance_kernel7<scalar_t, 64, nbpb>
-          << < blocksPerGrid, threadsPerBlock, smemSize, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, smemSize, stream >>> (
           out_distance.data_ptr<scalar_t>(),
           out_vec.data_ptr<scalar_t>(),
           sparse_index.data_ptr<uint8_t>(),
@@ -674,7 +680,7 @@ std::vector<torch::Tensor>self_collision_distance(
       AT_DISPATCH_FLOATING_TYPES(
         robot_spheres.scalar_type(), "self_collision_distance", ([&] {
         self_collision_distance_kernel7<scalar_t, 128, nbpb>
-          << < blocksPerGrid, threadsPerBlock, smemSize, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, smemSize, stream >>> (
           out_distance.data_ptr<scalar_t>(),
           out_vec.data_ptr<scalar_t>(),
           sparse_index.data_ptr<uint8_t>(),
@@ -690,7 +696,7 @@ std::vector<torch::Tensor>self_collision_distance(
       AT_DISPATCH_FLOATING_TYPES(
         robot_spheres.scalar_type(), "self_collision_distance", ([&] {
         self_collision_distance_kernel7<scalar_t, 512, nbpb>
-          << < blocksPerGrid, threadsPerBlock, smemSize, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, smemSize, stream >>> (
           out_distance.data_ptr<scalar_t>(),
           out_vec.data_ptr<scalar_t>(),
           sparse_index.data_ptr<uint8_t>(),
@@ -724,7 +730,7 @@ std::vector<torch::Tensor>self_collision_distance(
     AT_DISPATCH_FLOATING_TYPES(
       robot_spheres.scalar_type(), "self_collision_distance", ([&] {
       self_collision_distance_kernel4<scalar_t>
-        << < blocksPerGrid, threadsPerBlock, smemSize, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, smemSize, stream >>> (
         out_distance.data_ptr<scalar_t>(),
         out_vec.data_ptr<scalar_t>(),
         robot_spheres.data_ptr<scalar_t>(),
@@ -746,7 +752,7 @@ std::vector<torch::Tensor>self_collision_distance(
       AT_DISPATCH_FLOATING_TYPES(
       robot_spheres.scalar_type(), "self_collision_distance", ([&] {
       self_collision_distance_kernel<scalar_t>
-        << < blocksPerGrid, threadsPerBlock, smemSize, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, smemSize, stream >>> (
         out_distance.data_ptr<scalar_t>(),
         out_vec.data_ptr<scalar_t>(),
         robot_spheres.data_ptr<scalar_t>(),

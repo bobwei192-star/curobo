@@ -17,7 +17,7 @@ import warp as wp
 wp.set_module_options({"fast_math": False})
 
 # CuRobo
-from curobo.util.warp import warp_support_sdf_struct
+from curobo.util.warp import warp_launch_compat, warp_support_sdf_struct
 
 # Check version of warp and import the supported SDF function.
 if warp_support_sdf_struct():
@@ -55,31 +55,33 @@ class SdfMeshWarpPy(torch.autograd.Function):
             use_batch_env = False
             env_query_idx = n_env_mesh
         requires_grad = query_spheres.requires_grad
-        wp.launch(
+        warp_launch_compat(
             kernel=get_closest_pt_batch_env,
             dim=b * h * n,
             inputs=[
-                wp.from_torch(query_spheres.detach().view(-1, 4), dtype=wp.vec4),
-                wp.from_torch(out_cost.view(-1)),
-                wp.from_torch(out_grad.view(-1), dtype=wp.float32),
-                wp.from_torch(sparsity_idx.view(-1), dtype=wp.uint8),
-                wp.from_torch(weight),
-                wp.from_torch(activation_distance),
-                wp.from_torch(mesh_idx.view(-1), dtype=wp.uint64),
-                wp.from_torch(mesh_pose_inverse.view(-1), dtype=wp.float32),
-                wp.from_torch(mesh_enable.view(-1), dtype=wp.uint8),
-                wp.from_torch(n_env_mesh.view(-1), dtype=wp.int32),
-                wp.from_torch(max_dist, dtype=wp.float32),
+                (query_spheres.detach().view(-1, 4), wp.vec4),
+                (out_cost.view(-1), None, None, True),
+                (out_grad.view(-1), wp.float32, None, True),
+                (sparsity_idx.view(-1), wp.uint8),
+                (weight, None),
+                (activation_distance, None),
+                (mesh_idx.view(-1), wp.uint64),
+                (mesh_pose_inverse.view(-1), wp.float32),
+                (mesh_enable.view(-1), wp.uint8),
+                (n_env_mesh.view(-1), wp.int32),
+                (max_dist, wp.float32),
                 requires_grad,
                 b,
                 h,
                 n,
                 mesh_idx.shape[1],
-                wp.from_torch(env_query_idx.view(-1), dtype=wp.int32),
+                (env_query_idx.view(-1), wp.int32),
                 use_batch_env,
                 compute_esdf,
             ],
-            stream=wp.stream_from_torch(query_spheres.device),
+            outputs=[],
+            torch_device=query_spheres.device,
+            torch_stream=query_spheres.device if query_spheres.is_cuda else None,
         )
         ctx.return_loss = return_loss
         ctx.save_for_backward(out_grad)
@@ -141,22 +143,22 @@ class SweptSdfMeshWarpPy(torch.autograd.Function):
             env_query_idx = n_env_mesh
         requires_grad = query_spheres.requires_grad
 
-        wp.launch(
+        warp_launch_compat(
             kernel=get_swept_closest_pt_batch_env,
             dim=b * h * n,
             inputs=[
-                wp.from_torch(query_spheres.detach().view(-1, 4), dtype=wp.vec4),
-                wp.from_torch(out_cost.view(-1)),
-                wp.from_torch(out_grad.view(-1), dtype=wp.float32),
-                wp.from_torch(sparsity_idx.view(-1), dtype=wp.uint8),
-                wp.from_torch(weight),
-                wp.from_torch(activation_distance),
-                wp.from_torch(speed_dt),
-                wp.from_torch(mesh_idx.view(-1), dtype=wp.uint64),
-                wp.from_torch(mesh_pose_inverse.view(-1), dtype=wp.float32),
-                wp.from_torch(mesh_enable.view(-1), dtype=wp.uint8),
-                wp.from_torch(n_env_mesh.view(-1), dtype=wp.int32),
-                wp.from_torch(max_dist, dtype=wp.float32),
+                (query_spheres.detach().view(-1, 4), wp.vec4),
+                (out_cost.view(-1), None, None, True),
+                (out_grad.view(-1), wp.float32, None, True),
+                (sparsity_idx.view(-1), wp.uint8),
+                (weight, None),
+                (activation_distance, None),
+                (speed_dt, None),
+                (mesh_idx.view(-1), wp.uint64),
+                (mesh_pose_inverse.view(-1), wp.float32),
+                (mesh_enable.view(-1), wp.uint8),
+                (n_env_mesh.view(-1), wp.int32),
+                (max_dist, wp.float32),
                 requires_grad,
                 b,
                 h,
@@ -164,10 +166,12 @@ class SweptSdfMeshWarpPy(torch.autograd.Function):
                 mesh_idx.shape[1],
                 sweep_steps,
                 enable_speed_metric,
-                wp.from_torch(env_query_idx.view(-1), dtype=wp.int32),
+                (env_query_idx.view(-1), wp.int32),
                 use_batch_env,
             ],
-            stream=wp.stream_from_torch(query_spheres.device),
+            outputs=[],
+            torch_device=query_spheres.device,
+            torch_stream=query_spheres.device if query_spheres.is_cuda else None,
         )
         ctx.return_loss = return_loss
         ctx.save_for_backward(out_grad)

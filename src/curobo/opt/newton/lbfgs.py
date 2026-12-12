@@ -114,6 +114,12 @@ class LBFGSOpt(NewtonOptBase, LBFGSOptConfig):
         ):
             log_info("LBFGS: Not using LBFGS Cuda Kernel as d_opt>1024 or history>15")
             self.use_cuda_kernel = False
+        # ROCm (HIP) guard: the compiled LBFGS kernel uses full-mask warp-sync builtins
+        # (__ballot_sync/__shfl_down_sync) that raise a hardware exception on AMD wave64
+        # GPUs (e.g. gfx1151) when blockDim is not a multiple of the wavefront. Use the
+        # equivalent pure-torch LBFGS step direction computation instead.
+        if torch.version.hip is not None:
+            self.use_cuda_kernel = False
         if self.history > self.d_opt:
             log_info("LBFGS: history >= d_opt, reducing history to d_opt-1")
             self.history = self.d_opt - 1

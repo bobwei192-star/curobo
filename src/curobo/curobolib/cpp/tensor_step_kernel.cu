@@ -1523,7 +1523,7 @@ std::vector<torch::Tensor>step_position_clique(
   AT_DISPATCH_FLOATING_TYPES(
     out_position.scalar_type(), "step_position_clique", ([&] {
     position_clique_loop_kernel<scalar_t>
-      << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+      <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
       out_position.data_ptr<scalar_t>(),
       out_velocity.data_ptr<scalar_t>(),
       out_acceleration.data_ptr<scalar_t>(),
@@ -1569,7 +1569,7 @@ std::vector<torch::Tensor>step_position_clique2(
     AT_DISPATCH_FLOATING_TYPES(
       out_position.scalar_type(), "step_position_clique", ([&] {
       position_clique_loop_kernel2<scalar_t, BWD_DIFF>
-        << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
         out_position.data_ptr<scalar_t>(),
         out_velocity.data_ptr<scalar_t>(),
         out_acceleration.data_ptr<scalar_t>(),
@@ -1587,7 +1587,7 @@ std::vector<torch::Tensor>step_position_clique2(
     AT_DISPATCH_FLOATING_TYPES(
       out_position.scalar_type(), "step_position_clique", ([&] {
       position_clique_loop_kernel2<scalar_t, CENTRAL_DIFF>
-        << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
         out_position.data_ptr<scalar_t>(),
         out_velocity.data_ptr<scalar_t>(),
         out_acceleration.data_ptr<scalar_t>(),
@@ -1639,7 +1639,7 @@ std::vector<torch::Tensor>step_position_clique2_idx(
     AT_DISPATCH_FLOATING_TYPES(
       out_position.scalar_type(), "step_position_clique", ([&] {
       position_clique_loop_idx_kernel2<scalar_t, BWD_DIFF>
-        << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
         out_position.data_ptr<scalar_t>(),
         out_velocity.data_ptr<scalar_t>(),
         out_acceleration.data_ptr<scalar_t>(),
@@ -1659,7 +1659,7 @@ std::vector<torch::Tensor>step_position_clique2_idx(
     AT_DISPATCH_FLOATING_TYPES(
       out_position.scalar_type(), "step_position_clique", ([&] {
       position_clique_loop_idx_kernel2<scalar_t, CENTRAL_DIFF>
-        << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
         out_position.data_ptr<scalar_t>(),
         out_velocity.data_ptr<scalar_t>(),
         out_acceleration.data_ptr<scalar_t>(),
@@ -1703,7 +1703,7 @@ std::vector<torch::Tensor>backward_step_position_clique(
   AT_DISPATCH_FLOATING_TYPES(
     out_grad_position.scalar_type(), "backward_step_position_clique", ([&] {
     backward_position_clique_loop_kernel<scalar_t>
-      << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+      <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
       out_grad_position.data_ptr<scalar_t>(),
       grad_position.data_ptr<scalar_t>(),
       grad_velocity.data_ptr<scalar_t>(),
@@ -1748,7 +1748,7 @@ std::vector<torch::Tensor>backward_step_position_clique2(
     AT_DISPATCH_FLOATING_TYPES(
       out_grad_position.scalar_type(), "backward_step_position_clique", ([&] {
       backward_position_clique_loop_backward_difference_kernel2<scalar_t>
-        << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
         out_grad_position.data_ptr<scalar_t>(),
         grad_position.data_ptr<scalar_t>(),
         grad_velocity.data_ptr<scalar_t>(),
@@ -1763,7 +1763,7 @@ std::vector<torch::Tensor>backward_step_position_clique2(
     AT_DISPATCH_FLOATING_TYPES(
       out_grad_position.scalar_type(), "backward_step_position_clique", ([&] {
       backward_position_clique_loop_central_difference_kernel2<scalar_t>
-        << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
         out_grad_position.data_ptr<scalar_t>(),
         grad_position.data_ptr<scalar_t>(),
         grad_velocity.data_ptr<scalar_t>(),
@@ -1810,7 +1810,7 @@ step_acceleration(torch::Tensor out_position, torch::Tensor out_velocity,
     AT_DISPATCH_FLOATING_TYPES(
       out_position.scalar_type(), "step_acceleration", ([&] {
       acceleration_loop_rk2_kernel<scalar_t>
-        << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
         out_position.data_ptr<scalar_t>(),
         out_velocity.data_ptr<scalar_t>(),
         out_acceleration.data_ptr<scalar_t>(),
@@ -1827,7 +1827,7 @@ step_acceleration(torch::Tensor out_position, torch::Tensor out_velocity,
     AT_DISPATCH_FLOATING_TYPES(
       out_position.scalar_type(), "step_acceleration", ([&] {
       acceleration_loop_kernel<scalar_t>
-        << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
         out_position.data_ptr<scalar_t>(),
         out_velocity.data_ptr<scalar_t>(),
         out_acceleration.data_ptr<scalar_t>(),
@@ -1872,7 +1872,7 @@ std::vector<torch::Tensor>step_acceleration_idx(
     AT_DISPATCH_FLOATING_TYPES(
       out_position.scalar_type(), "step_acceleration", ([&] {
       acceleration_loop_idx_rk2_kernel<scalar_t>
-        << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
         out_position.data_ptr<scalar_t>(),
         out_velocity.data_ptr<scalar_t>(),
         out_acceleration.data_ptr<scalar_t>(),
@@ -1889,7 +1889,7 @@ std::vector<torch::Tensor>step_acceleration_idx(
     AT_DISPATCH_FLOATING_TYPES(
       out_position.scalar_type(), "step_acceleration", ([&] {
       acceleration_loop_idx_kernel<scalar_t>
-        << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
         out_position.data_ptr<scalar_t>(),
         out_velocity.data_ptr<scalar_t>(),
         out_acceleration.data_ptr<scalar_t>(),

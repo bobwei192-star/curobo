@@ -697,8 +697,8 @@ pose_distance(torch::Tensor out_distance, torch::Tensor out_position_distance,
         AT_DISPATCH_FLOATING_TYPES(
           current_position.scalar_type(), "batch_pose_distance", ([&] {
           goalset_pose_distance_kernel
-          <scalar_t, true, true><< < blocksPerGrid, threadsPerBlock, 0,
-            stream >> > (
+          <scalar_t, true, true><<< blocksPerGrid, threadsPerBlock, 0,
+            stream >>> (
             out_distance.data_ptr<scalar_t>(),
             out_position_distance.data_ptr<scalar_t>(),
             out_rotation_distance.data_ptr<scalar_t>(),
@@ -726,8 +726,8 @@ pose_distance(torch::Tensor out_distance, torch::Tensor out_position_distance,
         AT_DISPATCH_FLOATING_TYPES(
           current_position.scalar_type(), "batch_pose_distance", ([&] {
           goalset_pose_distance_kernel
-          <scalar_t, false, true><< < blocksPerGrid, threadsPerBlock, 0,
-            stream >> > (
+          <scalar_t, false, true><<< blocksPerGrid, threadsPerBlock, 0,
+            stream >>> (
             out_distance.data_ptr<scalar_t>(),
             out_position_distance.data_ptr<scalar_t>(),
             out_rotation_distance.data_ptr<scalar_t>(),
@@ -758,7 +758,7 @@ pose_distance(torch::Tensor out_distance, torch::Tensor out_position_distance,
         AT_DISPATCH_FLOATING_TYPES(
           current_position.scalar_type(), "batch_pose_distance", ([&] {
           goalset_pose_distance_kernel<scalar_t, true, false>
-            << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+            <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
             out_distance.data_ptr<scalar_t>(),
             out_position_distance.data_ptr<scalar_t>(),
             out_rotation_distance.data_ptr<scalar_t>(),
@@ -786,7 +786,7 @@ pose_distance(torch::Tensor out_distance, torch::Tensor out_position_distance,
         AT_DISPATCH_FLOATING_TYPES(
           current_position.scalar_type(), "batch_pose_distance", ([&] {
           goalset_pose_distance_kernel<scalar_t, false, false>
-            << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+            <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
             out_distance.data_ptr<scalar_t>(),
             out_position_distance.data_ptr<scalar_t>(),
             out_rotation_distance.data_ptr<scalar_t>(),
@@ -852,7 +852,7 @@ backward_pose_distance(torch::Tensor out_grad_p, torch::Tensor out_grad_q,
     AT_DISPATCH_FLOATING_TYPES(
       grad_distance.scalar_type(), "backward_pose_distance", ([&] {
       backward_pose_distance_kernel<scalar_t>
-        << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
         out_grad_p.data_ptr<scalar_t>(),
         out_grad_q.data_ptr<scalar_t>(),
         grad_distance.data_ptr<scalar_t>(),
@@ -868,7 +868,7 @@ backward_pose_distance(torch::Tensor out_grad_p, torch::Tensor out_grad_q,
     AT_DISPATCH_FLOATING_TYPES(
       grad_distance.scalar_type(), "backward_pose", ([&] {
       backward_pose_kernel<scalar_t>
-        << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
         out_grad_p.data_ptr<scalar_t>(),
         out_grad_q.data_ptr<scalar_t>(),
         grad_distance.data_ptr<scalar_t>(),

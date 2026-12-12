@@ -215,6 +215,11 @@ class IKSolverConfig:
             project_pose_to_goal_frame: Flag to project pose to goal frame when computing distance.
             seed: Seed to use in pseudorandom generator used for creating IK seeds.
         """
+        # ROCm (HIP) builds of PyTorch do not support cuRobo's CUDA graph capture
+        # workflow (warp may also lack a GPU backend on such machines), so disable
+        # graph capture and fall back to eager kernel launches.
+        if use_cuda_graph and torch.version.hip is not None:
+            use_cuda_graph = False
         if position_threshold <= 0.001:
             high_precision = True
         if high_precision:
@@ -237,6 +242,13 @@ class IKSolverConfig:
 
         if collision_checker_type is not None:
             base_config_data["world_collision_checker_cfg"]["checker_type"] = collision_checker_type
+        # ROCm (HIP) guard: cuRobo's compiled self-collision kernels use full-mask
+        # warp-sync builtins (__ballot_sync/__shfl_down_sync) that raise a hardware
+        # exception on AMD wave64 GPUs (e.g. gfx1151) when blockDim is not a
+        # multiple of the wavefront. Disable self-collision checking and
+        # optimization on HIP until a wave64-safe kernel is available.
+        if torch.version.hip is not None:
+            self_collision_check = False
         if not self_collision_check:
             base_config_data["constraint"]["self_collision_cfg"]["weight"] = 0.0
             self_collision_opt = False

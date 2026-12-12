@@ -99,6 +99,12 @@ class NewtonOptBase(Optimizer, NewtonOptConfig):
         self.cu_opt_graph = None
         if self.d_opt >= 1024:
             self.use_cuda_line_search_kernel = False
+        # ROCm (HIP) guard: the compiled line search kernel uses full-mask warp-sync
+        # builtins (__ballot_sync/__shfl_down_sync) that raise a hardware exception on
+        # AMD wave64 GPUs (e.g. gfx1151) when blockDim is not a multiple of the
+        # wavefront. Use the equivalent pure-torch Wolfe line search instead.
+        if torch.version.hip is not None:
+            self.use_cuda_line_search_kernel = False
         if self.use_temporal_smooth:
             self._temporal_mat = build_fd_matrix(
                 self.action_horizon,

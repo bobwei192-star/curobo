@@ -276,15 +276,21 @@ inline __host__ __device__ int4 operator-(int4 &a)
 // addition
 ////////////////////////////////////////////////////////////////////////////////
 
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ float2 operator+(float2 a, float2 b)
 {
     return make_float2(a.x + b.x, a.y + b.y);
 }
+#endif
+#endif
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ void operator+=(float2 &a, float2 b)
 {
     a.x += b.x;
     a.y += b.y;
 }
+#endif
 inline __host__ __device__ float2 operator+(float2 a, float b)
 {
     return make_float2(a.x + b, a.y + b);
@@ -346,16 +352,22 @@ inline __host__ __device__ void operator+=(uint2 &a, uint b)
 }
 
 
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ float3 operator+(float3 a, float3 b)
 {
     return make_float3(a.x + b.x, a.y + b.y, a.z + b.z);
 }
+#endif
+#endif
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ void operator+=(float3 &a, float3 b)
 {
     a.x += b.x;
     a.y += b.y;
     a.z += b.z;
 }
+#endif
 inline __host__ __device__ float3 operator+(float3 a, float b)
 {
     return make_float3(a.x + b, a.y + b, a.z + b);
@@ -422,10 +434,15 @@ inline __host__ __device__ float3 operator+(float b, float3 a)
     return make_float3(a.x + b, a.y + b, a.z + b);
 }
 
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ float4 operator+(float4 a, float4 b)
 {
     return make_float4(a.x + b.x, a.y + b.y, a.z + b.z,  a.w + b.w);
 }
+#endif
+#endif
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ void operator+=(float4 &a, float4 b)
 {
     a.x += b.x;
@@ -433,6 +450,7 @@ inline __host__ __device__ void operator+=(float4 &a, float4 b)
     a.z += b.z;
     a.w += b.w;
 }
+#endif
 inline __host__ __device__ float4 operator+(float4 a, float b)
 {
     return make_float4(a.x + b, a.y + b, a.z + b, a.w + b);
@@ -507,15 +525,21 @@ inline __host__ __device__ void operator+=(uint4 &a, uint b)
 // subtract
 ////////////////////////////////////////////////////////////////////////////////
 
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ float2 operator-(float2 a, float2 b)
 {
     return make_float2(a.x - b.x, a.y - b.y);
 }
+#endif
+#endif
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ void operator-=(float2 &a, float2 b)
 {
     a.x -= b.x;
     a.y -= b.y;
 }
+#endif
 inline __host__ __device__ float2 operator-(float2 a, float b)
 {
     return make_float2(a.x - b, a.y - b);
@@ -576,16 +600,22 @@ inline __host__ __device__ void operator-=(uint2 &a, uint b)
     a.y -= b;
 }
 
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ float3 operator-(float3 a, float3 b)
 {
     return make_float3(a.x - b.x, a.y - b.y, a.z - b.z);
 }
+#endif
+#endif
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ void operator-=(float3 &a, float3 b)
 {
     a.x -= b.x;
     a.y -= b.y;
     a.z -= b.z;
 }
+#endif
 inline __host__ __device__ float3 operator-(float3 a, float b)
 {
     return make_float3(a.x - b, a.y - b, a.z - b);
@@ -651,10 +681,15 @@ inline __host__ __device__ void operator-=(uint3 &a, uint b)
     a.z -= b;
 }
 
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ float4 operator-(float4 a, float4 b)
 {
     return make_float4(a.x - b.x, a.y - b.y, a.z - b.z,  a.w - b.w);
 }
+#endif
+#endif
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ void operator-=(float4 &a, float4 b)
 {
     a.x -= b.x;
@@ -662,6 +697,7 @@ inline __host__ __device__ void operator-=(float4 &a, float4 b)
     a.z -= b.z;
     a.w -= b.w;
 }
+#endif
 inline __host__ __device__ float4 operator-(float4 a, float b)
 {
     return make_float4(a.x - b, a.y - b, a.z - b,  a.w - b);
@@ -732,15 +768,23 @@ inline __host__ __device__ void operator-=(uint4 &a, uint b)
 // multiply
 ////////////////////////////////////////////////////////////////////////////////
 
+#if !defined(__HIP_PLATFORM_AMD__)
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ float2 operator*(float2 a, float2 b)
 {
     return make_float2(a.x * b.x, a.y * b.y);
 }
+#endif
+#endif
+#endif
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ void operator*=(float2 &a, float2 b)
 {
     a.x *= b.x;
     a.y *= b.y;
 }
+#endif
 inline __host__ __device__ float2 operator*(float2 a, float b)
 {
     return make_float2(a.x * b, a.y * b);
@@ -801,16 +845,24 @@ inline __host__ __device__ void operator*=(uint2 &a, uint b)
     a.y *= b;
 }
 
+#if !defined(__HIP_PLATFORM_AMD__)
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ float3 operator*(float3 a, float3 b)
 {
     return make_float3(a.x * b.x, a.y * b.y, a.z * b.z);
 }
+#endif
+#endif
+#endif
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ void operator*=(float3 &a, float3 b)
 {
     a.x *= b.x;
     a.y *= b.y;
     a.z *= b.z;
 }
+#endif
 inline __host__ __device__ float3 operator*(float3 a, float b)
 {
     return make_float3(a.x * b, a.y * b, a.z * b);
@@ -876,10 +928,17 @@ inline __host__ __device__ void operator*=(uint3 &a, uint b)
     a.z *= b;
 }
 
+#if !defined(__HIP_PLATFORM_AMD__)
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ float4 operator*(float4 a, float4 b)
 {
     return make_float4(a.x * b.x, a.y * b.y, a.z * b.z,  a.w * b.w);
 }
+#endif
+#endif
+#endif
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ void operator*=(float4 &a, float4 b)
 {
     a.x *= b.x;
@@ -887,6 +946,7 @@ inline __host__ __device__ void operator*=(float4 &a, float4 b)
     a.z *= b.z;
     a.w *= b.w;
 }
+#endif
 inline __host__ __device__ float4 operator*(float4 a, float b)
 {
     return make_float4(a.x * b, a.y * b, a.z * b,  a.w * b);
@@ -961,15 +1021,26 @@ inline __host__ __device__ void operator*=(uint4 &a, uint b)
 // divide
 ////////////////////////////////////////////////////////////////////////////////
 
+// HIP (hip/amd_detail/amd_hip_vector_types.h) already defines vector/vector
+// division for float2/3/4 (HIP_vector_type); defining it again makes
+// operator/ ambiguous, so only provide it on CUDA builds.
+#if !defined(__HIP_PLATFORM_AMD__)
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ float2 operator/(float2 a, float2 b)
 {
     return make_float2(a.x / b.x, a.y / b.y);
 }
+#endif
+#endif
+#endif
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ void operator/=(float2 &a, float2 b)
 {
     a.x /= b.x;
     a.y /= b.y;
 }
+#endif
 inline __host__ __device__ float2 operator/(float2 a, float b)
 {
     return make_float2(a.x / b, a.y / b);
@@ -984,16 +1055,24 @@ inline __host__ __device__ float2 operator/(float b, float2 a)
     return make_float2(b / a.x, b / a.y);
 }
 
+#if !defined(__HIP_PLATFORM_AMD__)
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ float3 operator/(float3 a, float3 b)
 {
     return make_float3(a.x / b.x, a.y / b.y, a.z / b.z);
 }
+#endif
+#endif
+#endif
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ void operator/=(float3 &a, float3 b)
 {
     a.x /= b.x;
     a.y /= b.y;
     a.z /= b.z;
 }
+#endif
 inline __host__ __device__ float3 operator/(float3 a, float b)
 {
     return make_float3(a.x / b, a.y / b, a.z / b);
@@ -1009,10 +1088,17 @@ inline __host__ __device__ float3 operator/(float b, float3 a)
     return make_float3(b / a.x, b / a.y, b / a.z);
 }
 
+#if !defined(__HIP_PLATFORM_AMD__)
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ float4 operator/(float4 a, float4 b)
 {
     return make_float4(a.x / b.x, a.y / b.y, a.z / b.z,  a.w / b.w);
 }
+#endif
+#endif
+#endif
+#if !defined(__HIP_PLATFORM_AMD__) // HIP defines vector/vector arithmetic on HIP_vector_type
 inline __host__ __device__ void operator/=(float4 &a, float4 b)
 {
     a.x /= b.x;
@@ -1020,6 +1106,7 @@ inline __host__ __device__ void operator/=(float4 &a, float4 b)
     a.z /= b.z;
     a.w /= b.w;
 }
+#endif
 inline __host__ __device__ float4 operator/(float4 a, float b)
 {
     return make_float4(a.x / b, a.y / b, a.z / b,  a.w / b);
@@ -1127,10 +1214,14 @@ inline __host__ __device__ uint4 max(uint4 a, uint4 b)
 // - linear interpolation between a and b, based on value t in [0, 1] range
 ////////////////////////////////////////////////////////////////////////////////
 
+// C++20 <cmath> provides std::lerp(float,float,float); <math.h> pulls it into
+// the global scope (GCC with -std=c++20), conflicting with this definition.
+#if !defined(__cpp_lib_interpolate)
 inline __device__ __host__ float lerp(float a, float b, float t)
 {
     return a + t*(b-a);
 }
+#endif
 inline __device__ __host__ float2 lerp(float2 a, float2 b, float t)
 {
     return a + t*(b-a);

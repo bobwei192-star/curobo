@@ -23,7 +23,12 @@ from curobo.types.robot import JointState
 from curobo.types.tensor import T_DOF
 from curobo.util.logger import log_error, log_warn
 from curobo.util.torch_utils import get_cache_fn_decorator, get_torch_jit_decorator
-from curobo.util.warp import init_warp, is_runtime_warp_kernel_enabled, warp_support_kernel_key
+from curobo.util.warp import (
+    init_warp,
+    is_runtime_warp_kernel_enabled,
+    warp_launch_compat,
+    warp_support_kernel_key,
+)
 
 # Local Folder
 from .cost_base import CostBase, CostConfig
@@ -411,46 +416,46 @@ class WarpBoundSmoothFunction(torch.autograd.Function):
         out_gj,
     ):
         # scale the weights for smoothness by this dt:
-        wp_device = wp.device_from_torch(vel.device)
         # assert smooth_weight.shape[0] == 7
         b, h, dof = vel.shape
         requires_grad = pos.requires_grad
 
-        wp.launch(
+        warp_launch_compat(
             kernel=forward_bound_smooth_warp,
             dim=b * h * dof,
             inputs=[
-                wp.from_torch(pos.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(vel.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(acc.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(jerk.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(retract_config.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(retract_idx.detach().view(-1), dtype=wp.int32),
-                wp.from_torch(p_b.view(-1), dtype=wp.float32),
-                wp.from_torch(v_b.view(-1), dtype=wp.float32),
-                wp.from_torch(a_b.view(-1), dtype=wp.float32),
-                wp.from_torch(j_b.view(-1), dtype=wp.float32),
-                wp.from_torch(weight, dtype=wp.float32),
-                wp.from_torch(activation_distance, dtype=wp.float32),
-                wp.from_torch(smooth_weight, dtype=wp.float32),
-                wp.from_torch(cspace_weight, dtype=wp.float32),
-                wp.from_torch(null_space_weight.view(-1), dtype=wp.float32),
-                wp.from_torch(vec_weight.view(-1), dtype=wp.float32),
-                wp.from_torch(run_weight_vel.view(-1), dtype=wp.float32),
-                wp.from_torch(run_weight_acc.view(-1), dtype=wp.float32),
-                wp.from_torch(run_weight_jerk.view(-1), dtype=wp.float32),
-                wp.from_torch(out_cost.view(-1), dtype=wp.float32),
-                wp.from_torch(out_gp.view(-1), dtype=wp.float32),
-                wp.from_torch(out_gv.view(-1), dtype=wp.float32),
-                wp.from_torch(out_ga.view(-1), dtype=wp.float32),
-                wp.from_torch(out_gj.view(-1), dtype=wp.float32),
+                (pos.detach().view(-1), wp.float32),
+                (vel.detach().view(-1), wp.float32),
+                (acc.detach().view(-1), wp.float32),
+                (jerk.detach().view(-1), wp.float32),
+                (retract_config.detach().view(-1), wp.float32),
+                (retract_idx.detach().view(-1), wp.int32),
+                (p_b.view(-1), wp.float32),
+                (v_b.view(-1), wp.float32),
+                (a_b.view(-1), wp.float32),
+                (j_b.view(-1), wp.float32),
+                (weight, wp.float32),
+                (activation_distance, wp.float32),
+                (smooth_weight, wp.float32),
+                (cspace_weight, wp.float32),
+                (null_space_weight.view(-1), wp.float32),
+                (vec_weight.view(-1), wp.float32),
+                (run_weight_vel.view(-1), wp.float32),
+                (run_weight_acc.view(-1), wp.float32),
+                (run_weight_jerk.view(-1), wp.float32),
+                (out_cost.view(-1), wp.float32, None, True),
+                (out_gp.view(-1), wp.float32, None, True),
+                (out_gv.view(-1), wp.float32, None, True),
+                (out_ga.view(-1), wp.float32, None, True),
+                (out_gj.view(-1), wp.float32, None, True),
                 requires_grad,
                 b,
                 h,
                 dof,
             ],
-            device=wp_device,
-            stream=wp.stream_from_torch(vel.device),
+            outputs=[],
+            torch_device=vel.device,
+            torch_stream=vel.device if vel.is_cuda else None,
         )
         ctx.save_for_backward(out_gp, out_gv, out_ga, out_gj)
         # out_c = out_cost
@@ -538,46 +543,46 @@ class WarpBoundSmoothL2Function(torch.autograd.Function):
         warp_function,
     ):
         # scale the weights for smoothness by this dt:
-        wp_device = wp.device_from_torch(vel.device)
         # assert smooth_weight.shape[0] == 7
         b, h, dof = vel.shape
         requires_grad = pos.requires_grad
 
-        wp.launch(
+        warp_launch_compat(
             kernel=warp_function,
             dim=b * h,
             inputs=[
-                wp.from_torch(pos.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(vel.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(acc.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(jerk.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(retract_config.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(retract_idx.detach().view(-1), dtype=wp.int32),
-                wp.from_torch(p_b.view(-1), dtype=wp.float32),
-                wp.from_torch(v_b.view(-1), dtype=wp.float32),
-                wp.from_torch(a_b.view(-1), dtype=wp.float32),
-                wp.from_torch(j_b.view(-1), dtype=wp.float32),
-                wp.from_torch(weight, dtype=wp.float32),
-                wp.from_torch(activation_distance, dtype=wp.float32),
-                wp.from_torch(smooth_weight, dtype=wp.float32),
-                wp.from_torch(cspace_weight, dtype=wp.float32),
-                wp.from_torch(null_space_weight.view(-1), dtype=wp.float32),
-                wp.from_torch(vec_weight.view(-1), dtype=wp.float32),
-                wp.from_torch(run_weight_vel.view(-1), dtype=wp.float32),
-                wp.from_torch(run_weight_acc.view(-1), dtype=wp.float32),
-                wp.from_torch(run_weight_jerk.view(-1), dtype=wp.float32),
-                wp.from_torch(out_cost.view(-1), dtype=wp.float32),
-                wp.from_torch(out_gp.view(-1), dtype=wp.float32),
-                wp.from_torch(out_gv.view(-1), dtype=wp.float32),
-                wp.from_torch(out_ga.view(-1), dtype=wp.float32),
-                wp.from_torch(out_gj.view(-1), dtype=wp.float32),
+                (pos.detach().view(-1), wp.float32),
+                (vel.detach().view(-1), wp.float32),
+                (acc.detach().view(-1), wp.float32),
+                (jerk.detach().view(-1), wp.float32),
+                (retract_config.detach().view(-1), wp.float32),
+                (retract_idx.detach().view(-1), wp.int32),
+                (p_b.view(-1), wp.float32),
+                (v_b.view(-1), wp.float32),
+                (a_b.view(-1), wp.float32),
+                (j_b.view(-1), wp.float32),
+                (weight, wp.float32),
+                (activation_distance, wp.float32),
+                (smooth_weight, wp.float32),
+                (cspace_weight, wp.float32),
+                (null_space_weight.view(-1), wp.float32),
+                (vec_weight.view(-1), wp.float32),
+                (run_weight_vel.view(-1), wp.float32),
+                (run_weight_acc.view(-1), wp.float32),
+                (run_weight_jerk.view(-1), wp.float32),
+                (out_cost.view(-1), wp.float32, None, True),
+                (out_gp.view(-1), wp.float32, None, True),
+                (out_gv.view(-1), wp.float32, None, True),
+                (out_ga.view(-1), wp.float32, None, True),
+                (out_gj.view(-1), wp.float32, None, True),
                 requires_grad,
                 b,
                 h,
                 dof,
             ],
-            device=wp_device,
-            stream=wp.stream_from_torch(vel.device),
+            outputs=[],
+            torch_device=vel.device,
+            torch_stream=vel.device if vel.is_cuda else None,
         )
         ctx.save_for_backward(out_gp, out_gv, out_ga, out_gj)
 
@@ -656,39 +661,39 @@ class WarpBoundFunction(torch.autograd.Function):
         out_ga,
         out_gj,
     ):
-        wp_device = wp.device_from_torch(vel.device)
         b, h, dof = vel.shape
         requires_grad = pos.requires_grad
-        wp.launch(
+        warp_launch_compat(
             kernel=forward_bound_warp,
             dim=b * h * dof,
             inputs=[
-                wp.from_torch(pos.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(vel.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(acc.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(jerk.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(retract_config.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(retract_idx.detach().view(-1), dtype=wp.int32),
-                wp.from_torch(p_b.view(-1), dtype=wp.float32),
-                wp.from_torch(v_b.view(-1), dtype=wp.float32),
-                wp.from_torch(a_b.view(-1), dtype=wp.float32),
-                wp.from_torch(j_b.view(-1), dtype=wp.float32),
-                wp.from_torch(weight, dtype=wp.float32),
-                wp.from_torch(activation_distance, dtype=wp.float32),
-                wp.from_torch(null_space_weight.view(-1), dtype=wp.float32),
-                wp.from_torch(vec_weight.view(-1), dtype=wp.float32),
-                wp.from_torch(out_cost.view(-1), dtype=wp.float32),
-                wp.from_torch(out_gp.view(-1), dtype=wp.float32),
-                wp.from_torch(out_gv.view(-1), dtype=wp.float32),
-                wp.from_torch(out_ga.view(-1), dtype=wp.float32),
-                wp.from_torch(out_gj.view(-1), dtype=wp.float32),
+                (pos.detach().view(-1), wp.float32),
+                (vel.detach().view(-1), wp.float32),
+                (acc.detach().view(-1), wp.float32),
+                (jerk.detach().view(-1), wp.float32),
+                (retract_config.detach().view(-1), wp.float32),
+                (retract_idx.detach().view(-1), wp.int32),
+                (p_b.view(-1), wp.float32),
+                (v_b.view(-1), wp.float32),
+                (a_b.view(-1), wp.float32),
+                (j_b.view(-1), wp.float32),
+                (weight, wp.float32),
+                (activation_distance, wp.float32),
+                (null_space_weight.view(-1), wp.float32),
+                (vec_weight.view(-1), wp.float32),
+                (out_cost.view(-1), wp.float32, None, True),
+                (out_gp.view(-1), wp.float32, None, True),
+                (out_gv.view(-1), wp.float32, None, True),
+                (out_ga.view(-1), wp.float32, None, True),
+                (out_gj.view(-1), wp.float32, None, True),
                 requires_grad,
                 b,
                 h,
                 dof,
             ],
-            device=wp_device,
-            stream=wp.stream_from_torch(vel.device),
+            outputs=[],
+            torch_device=vel.device,
+            torch_stream=vel.device if vel.is_cuda else None,
         )
         ctx.save_for_backward(out_gp, out_gv, out_ga, out_gj)
         # out_c = out_cost
@@ -757,30 +762,30 @@ class WarpBoundPosFunction(torch.autograd.Function):
         out_gp,
         return_loss=False,
     ):
-        wp_device = wp.device_from_torch(pos.device)
         b, h, dof = pos.shape
         requires_grad = pos.requires_grad
-        wp.launch(
+        warp_launch_compat(
             kernel=forward_bound_pos_warp,
             dim=b * h * dof,
             inputs=[
-                wp.from_torch(pos.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(retract_config.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(retract_idx.detach().view(-1), dtype=wp.int32),
-                wp.from_torch(p_l.view(-1), dtype=wp.float32),
-                wp.from_torch(weight, dtype=wp.float32),
-                wp.from_torch(activation_distance, dtype=wp.float32),
-                wp.from_torch(null_space_weight.view(-1), dtype=wp.float32),
-                wp.from_torch(vec_weight.view(-1), dtype=wp.float32),
-                wp.from_torch(out_cost.view(-1), dtype=wp.float32),
-                wp.from_torch(out_gp.view(-1), dtype=wp.float32),
+                (pos.detach().view(-1), wp.float32),
+                (retract_config.detach().view(-1), wp.float32),
+                (retract_idx.detach().view(-1), wp.int32),
+                (p_l.view(-1), wp.float32),
+                (weight, wp.float32),
+                (activation_distance, wp.float32),
+                (null_space_weight.view(-1), wp.float32),
+                (vec_weight.view(-1), wp.float32),
+                (out_cost.view(-1), wp.float32, None, True),
+                (out_gp.view(-1), wp.float32, None, True),
                 requires_grad,
                 b,
                 h,
                 dof,
             ],
-            device=wp_device,
-            stream=wp.stream_from_torch(pos.device),
+            outputs=[],
+            torch_device=pos.device,
+            torch_stream=pos.device if pos.is_cuda else None,
         )
         ctx.return_loss = return_loss
         ctx.save_for_backward(out_gp)
@@ -818,30 +823,30 @@ class WarpBoundPosL2Function(torch.autograd.Function):
         warp_function,
         return_loss=False,
     ):
-        wp_device = wp.device_from_torch(pos.device)
         b, h, dof = pos.shape
         requires_grad = pos.requires_grad
-        wp.launch(
+        warp_launch_compat(
             kernel=warp_function,
             dim=b * h,
             inputs=[
-                wp.from_torch(pos.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(retract_config.detach().view(-1), dtype=wp.float32),
-                wp.from_torch(retract_idx.detach().view(-1), dtype=wp.int32),
-                wp.from_torch(p_l.view(-1), dtype=wp.float32),
-                wp.from_torch(weight, dtype=wp.float32),
-                wp.from_torch(activation_distance, dtype=wp.float32),
-                wp.from_torch(null_space_weight.view(-1), dtype=wp.float32),
-                wp.from_torch(vec_weight.view(-1), dtype=wp.float32),
-                wp.from_torch(out_cost.view(-1), dtype=wp.float32),
-                wp.from_torch(out_gp.view(-1), dtype=wp.float32),
+                (pos.detach().view(-1), wp.float32),
+                (retract_config.detach().view(-1), wp.float32),
+                (retract_idx.detach().view(-1), wp.int32),
+                (p_l.view(-1), wp.float32),
+                (weight, wp.float32),
+                (activation_distance, wp.float32),
+                (null_space_weight.view(-1), wp.float32),
+                (vec_weight.view(-1), wp.float32),
+                (out_cost.view(-1), wp.float32, None, True),
+                (out_gp.view(-1), wp.float32, None, True),
                 requires_grad,
                 b,
                 h,
                 dof,
             ],
-            device=wp_device,
-            stream=wp.stream_from_torch(pos.device),
+            outputs=[],
+            torch_device=pos.device,
+            torch_stream=pos.device if pos.is_cuda else None,
         )
         ctx.return_loss = return_loss
         ctx.save_for_backward(out_gp)

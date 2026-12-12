@@ -36,6 +36,12 @@
   750                             // limited by shared memory size. We need to fit 16 * float32 per
                                   // link
 
+#if defined(USE_ROCM)
+typedef unsigned long long warp_mask_t; // HIP 10 warp-sync builtins require a 64-bit mask
+#else
+typedef unsigned warp_mask_t;
+#endif
+
 namespace Curobo
 {
   namespace Kinematics
@@ -827,7 +833,7 @@ namespace Curobo
 
       int t           = blockDim.x * blockIdx.x + threadIdx.x;
       const int batch = t / 16;
-      unsigned  mask  = __ballot_sync(0xffffffff, batch < batchSize);
+      warp_mask_t  mask  = __ballot_sync(0xffffffffffffffffu, batch < batchSize);
 
       if (batch >= batchSize)
         return;
@@ -1268,7 +1274,7 @@ std::vector<torch::Tensor>kin_fused_forward(
     AT_DISPATCH_FLOATING_TYPES(
       batch_robot_spheres.scalar_type(), "kin_fused_forward", ([&] {
       kin_fused_warp_kernel2<scalar_t, true>
-        << < blocksPerGrid, threadsPerBlock, sharedMemSize, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, sharedMemSize, stream >>> (
         link_pos.data_ptr<float>(), link_quat.data_ptr<float>(),
         batch_robot_spheres.data_ptr<scalar_t>(),
         global_cumul_mat.data_ptr<float>(),
@@ -1289,7 +1295,7 @@ std::vector<torch::Tensor>kin_fused_forward(
     AT_DISPATCH_FLOATING_TYPES(
       batch_robot_spheres.scalar_type(), "kin_fused_forward", ([&] {
       kin_fused_warp_kernel2<scalar_t, false>
-        << < blocksPerGrid, threadsPerBlock, sharedMemSize, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, sharedMemSize, stream >>> (
         link_pos.data_ptr<float>(), link_quat.data_ptr<float>(),
         batch_robot_spheres.data_ptr<scalar_t>(),
         global_cumul_mat.data_ptr<float>(),
@@ -1395,7 +1401,7 @@ std::vector<torch::Tensor>kin_fused_backward_16t(
       AT_DISPATCH_FLOATING_TYPES(
         grad_spheres.scalar_type(), "kin_fused_backward_16t", ([&] {
         kin_fused_backward_kernel3<scalar_t, double, true, true, 16, parallel_write>
-          << < blocksPerGrid, threadsPerBlock, sharedMemSize, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, sharedMemSize, stream >>> (
           grad_out.data_ptr<float>(),
           grad_nlinks_pos.data_ptr<float>(),
           grad_nlinks_quat.data_ptr<float>(),
@@ -1419,7 +1425,7 @@ std::vector<torch::Tensor>kin_fused_backward_16t(
       AT_DISPATCH_FLOATING_TYPES(
         grad_spheres.scalar_type(), "kin_fused_backward_16t", ([&] {
         kin_fused_backward_kernel3<scalar_t, double, true, true, 64, parallel_write>
-          << < blocksPerGrid, threadsPerBlock, sharedMemSize, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, sharedMemSize, stream >>> (
           grad_out.data_ptr<float>(),
           grad_nlinks_pos.data_ptr<float>(),
           grad_nlinks_quat.data_ptr<float>(),
@@ -1443,7 +1449,7 @@ std::vector<torch::Tensor>kin_fused_backward_16t(
       AT_DISPATCH_FLOATING_TYPES(
         grad_spheres.scalar_type(), "kin_fused_backward_16t", ([&] {
         kin_fused_backward_kernel3<scalar_t, double, true, true, 128, parallel_write>
-          << < blocksPerGrid, threadsPerBlock, sharedMemSize, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, sharedMemSize, stream >>> (
           grad_out.data_ptr<float>(),
           grad_nlinks_pos.data_ptr<float>(),
           grad_nlinks_quat.data_ptr<float>(),
@@ -1471,7 +1477,7 @@ std::vector<torch::Tensor>kin_fused_backward_16t(
     AT_DISPATCH_FLOATING_TYPES(
       grad_spheres.scalar_type(), "kin_fused_backward_16t", ([&] {
       kin_fused_backward_kernel3<scalar_t, double, false, true, 128, parallel_write>
-        << < blocksPerGrid, threadsPerBlock, sharedMemSize, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, sharedMemSize, stream >>> (
         grad_out.data_ptr<float>(),
         grad_nlinks_pos.data_ptr<float>(),
         grad_nlinks_quat.data_ptr<float>(),
@@ -1525,7 +1531,7 @@ matrix_to_quaternion(torch::Tensor       out_quat,
   AT_DISPATCH_FLOATING_TYPES(
     in_rot.scalar_type(), "matrix_to_quaternion", ([&] {
     mat_to_quat_kernel<scalar_t>
-      << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+      <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
       out_quat.data_ptr<scalar_t>(), in_rot.data_ptr<scalar_t>(),
       batch_size);
   }));

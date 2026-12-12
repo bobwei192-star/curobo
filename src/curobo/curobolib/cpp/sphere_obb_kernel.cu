@@ -21,6 +21,14 @@
 #include <c10/cuda/CUDAGuard.h>
 #include "check_cuda.h"
 #include "cuda_precisions.h"
+#if defined(USE_ROCM)
+// HIP names the half/bfloat16 types differently from CUDA's __nv_* aliases.
+#include <hip/hip_fp16.h>
+#include <hip/hip_bfloat16.h>
+typedef __half __nv_half;
+// __nv_bfloat16 / __bfloat162float already exist on HIP via torch's bundled
+// hip headers (hip_bfloat16.h).
+#endif
 
 #define M 4
 #define VOXEL_DEBUG true
@@ -2729,7 +2737,7 @@ sphere_obb_clpt(const torch::Tensor sphere_position, // batch_size, 3
         selected_k = batch_collision_kernel;
     }
 
-      selected_k<< < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+      selected_k<<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
           sphere_position.data_ptr<scalar_t>(),
           distance.data_ptr<float>(), weight.data_ptr<float>(),
           activation_distance.data_ptr<float>(),
@@ -2769,7 +2777,7 @@ sphere_obb_clpt(const torch::Tensor sphere_position, // batch_size, 3
       distance_kernel = sphere_obb_distance_kernel<scalar_t, scalar_t, false, false, sum_collisions_, true>;
     }
 
-    distance_kernel<< < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+    distance_kernel<<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
           sphere_position.data_ptr<scalar_t>(),
           distance.data_ptr<scalar_t>(),
           closest_point.data_ptr<scalar_t>(),
@@ -2850,7 +2858,7 @@ std::vector<torch::Tensor>swept_sphere_obb_clpt(
         AT_DISPATCH_FLOATING_TYPES(
           distance.scalar_type(), "Swept_SphereObb_clpt", ([&] {
           swept_sphere_obb_distance_jump_kernel<scalar_t,float,  true, true, sum_collisions_>
-            << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+            <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
             sphere_position.data_ptr<scalar_t>(),
             distance.data_ptr<float>(),
             closest_point.data_ptr<scalar_t>(),
@@ -2873,7 +2881,7 @@ std::vector<torch::Tensor>swept_sphere_obb_clpt(
         AT_DISPATCH_FLOATING_TYPES(
           distance.scalar_type(), "Swept_SphereObb_clpt", ([&] {
           swept_sphere_obb_distance_jump_kernel<scalar_t,float,  true, false, sum_collisions_>
-            << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+            <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
             sphere_position.data_ptr<scalar_t>(),
             distance.data_ptr<float>(),
             closest_point.data_ptr<scalar_t>(),
@@ -2900,7 +2908,7 @@ std::vector<torch::Tensor>swept_sphere_obb_clpt(
       AT_DISPATCH_FLOATING_TYPES(
         distance.scalar_type(), "SphereObb_collision", ([&] {
         swept_sphere_obb_collision_batch_env_kernel<scalar_t, float>
-          << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
           sphere_position.data_ptr<scalar_t>(),
           distance.data_ptr<float>(), weight.data_ptr<float>(),
           activation_distance.data_ptr<float>(),
@@ -2925,7 +2933,7 @@ std::vector<torch::Tensor>swept_sphere_obb_clpt(
         AT_DISPATCH_FLOATING_TYPES(
           distance.scalar_type(), "Swept_SphereObb_clpt", ([&] {
           swept_sphere_obb_distance_jump_kernel<scalar_t, float, false, true, sum_collisions_,4>
-            << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+            <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
             sphere_position.data_ptr<scalar_t>(),
             distance.data_ptr<float>(),
             closest_point.data_ptr<scalar_t>(),
@@ -2950,7 +2958,7 @@ std::vector<torch::Tensor>swept_sphere_obb_clpt(
         AT_DISPATCH_FLOATING_TYPES(
           distance.scalar_type(), "Swept_SphereObb_clpt", ([&] {
           swept_sphere_obb_distance_jump_kernel<scalar_t, float, false, true, sum_collisions_>
-            << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+            <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
             sphere_position.data_ptr<scalar_t>(),
             distance.data_ptr<float>(),
             closest_point.data_ptr<scalar_t>(),
@@ -2975,7 +2983,7 @@ std::vector<torch::Tensor>swept_sphere_obb_clpt(
         AT_DISPATCH_FLOATING_TYPES(
           distance.scalar_type(), "Swept_SphereObb_clpt", ([&] {
           swept_sphere_obb_distance_jump_kernel<scalar_t,float, false, false, sum_collisions_>
-            << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+            <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
             sphere_position.data_ptr<scalar_t>(),
             distance.data_ptr<float>(),
             closest_point.data_ptr<scalar_t>(),
@@ -2999,7 +3007,7 @@ std::vector<torch::Tensor>swept_sphere_obb_clpt(
       AT_DISPATCH_FLOATING_TYPES(
         distance.scalar_type(), "SphereObb_collision", ([&] {
         swept_sphere_obb_collision_kernel<scalar_t, float>
-          << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
           sphere_position.data_ptr<scalar_t>(),
           distance.data_ptr<float>(), weight.data_ptr<float>(),
           activation_distance.data_ptr<float>(),
@@ -3026,7 +3034,7 @@ std::vector<torch::Tensor>swept_sphere_obb_clpt(
         AT_DISPATCH_FLOATING_TYPES(
           distance.scalar_type(), "Swept_SphereObb_clpt", ([&] {
           swept_sphere_obb_distance_jump_kernel<scalar_t, float, true, true, sum_collisions_>
-            << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+            <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
             sphere_position.data_ptr<scalar_t>(),
             distance.data_ptr<float>(),
             closest_point.data_ptr<scalar_t>(),
@@ -3050,7 +3058,7 @@ std::vector<torch::Tensor>swept_sphere_obb_clpt(
         AT_DISPATCH_FLOATING_TYPES(
           distance.scalar_type(), "Swept_SphereObb_clpt", ([&] {
           swept_sphere_obb_distance_jump_kernel<scalar_t, float, true, false, sum_collisions_>
-            << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+            <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
             sphere_position.data_ptr<scalar_t>(),
             distance.data_ptr<float>(),
             closest_point.data_ptr<scalar_t>(),
@@ -3077,7 +3085,7 @@ std::vector<torch::Tensor>swept_sphere_obb_clpt(
       AT_DISPATCH_FLOATING_TYPES(
         distance.scalar_type(), "SphereObb_collision", ([&] {
         swept_sphere_obb_collision_batch_env_kernel<scalar_t, float>
-          << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
           sphere_position.data_ptr<scalar_t>(),
           distance.data_ptr<float>(), weight.data_ptr<float>(),
           activation_distance.data_ptr<float>(),
@@ -3101,7 +3109,7 @@ std::vector<torch::Tensor>swept_sphere_obb_clpt(
         AT_DISPATCH_FLOATING_TYPES(
           distance.scalar_type(), "Swept_SphereObb_clpt", ([&] {
           swept_sphere_obb_distance_jump_kernel<scalar_t,float,  false, true, sum_collisions_>
-            << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+            <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
             sphere_position.data_ptr<scalar_t>(),
             distance.data_ptr<float>(),
             closest_point.data_ptr<scalar_t>(),
@@ -3125,7 +3133,7 @@ std::vector<torch::Tensor>swept_sphere_obb_clpt(
         AT_DISPATCH_FLOATING_TYPES(
           distance.scalar_type(), "Swept_SphereObb_clpt", ([&] {
           swept_sphere_obb_distance_jump_kernel<scalar_t, float, false, false, sum_collisions_>
-            << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+            <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
             sphere_position.data_ptr<scalar_t>(),
             distance.data_ptr<float>(),
             closest_point.data_ptr<scalar_t>(),
@@ -3149,7 +3157,7 @@ std::vector<torch::Tensor>swept_sphere_obb_clpt(
       AT_DISPATCH_FLOATING_TYPES(
         distance.scalar_type(), "SphereObb_collision", ([&] {
         swept_sphere_obb_collision_kernel<scalar_t, float>
-          << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+          <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
           sphere_position.data_ptr<scalar_t>(),
           distance.data_ptr<float>(), weight.data_ptr<float>(),
           activation_distance.data_ptr<float>(),
@@ -3246,7 +3254,7 @@ sphere_voxel_clpt(const torch::Tensor sphere_position, // batch_size, 3
     }
 
       selected_kernel
-        << < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+        <<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
         sphere_position.data_ptr<float>(),
         distance.data_ptr<float>(),
         closest_point.data_ptr<float>(),
@@ -3360,7 +3368,7 @@ swept_sphere_voxel_clpt(const torch::Tensor sphere_position, // batch_size, 3
           selected_kernel = collision_kernel_n;
       }
 
-      selected_kernel<< < blocksPerGrid, threadsPerBlock, 0, stream >> > (
+      selected_kernel<<< blocksPerGrid, threadsPerBlock, 0, stream >>> (
         sphere_position.data_ptr<float>(),
         distance.data_ptr<float>(),
         closest_point.data_ptr<float>(),

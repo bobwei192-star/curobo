@@ -22,7 +22,7 @@ import warp as wp
 # CuRobo
 from curobo.util.logger import log_error
 from curobo.util.torch_utils import get_torch_jit_decorator
-from curobo.util.warp import init_warp
+from curobo.util.warp import init_warp, warp_launch_compat
 
 
 def transform_points(
@@ -652,19 +652,19 @@ class TransformPoint(torch.autograd.Function):
         ctx.b = b
         ctx.n = n
 
-        wp.launch(
+        warp_launch_compat(
             kernel=compute_transform_point,
             dim=b * n,
             inputs=[
-                wp.from_torch(position.detach().view(-1, 3).contiguous(), dtype=wp.vec3),
-                wp.from_torch(quaternion.detach().view(-1, 4).contiguous(), dtype=wp.vec4),
-                wp.from_torch(points.detach().view(-1, 3).contiguous(), dtype=wp.vec3),
+                (position.detach().view(-1, 3).contiguous(), wp.vec3),
+                (quaternion.detach().view(-1, 4).contiguous(), wp.vec4),
+                (points.detach().view(-1, 3).contiguous(), wp.vec3),
                 n,
                 b,
             ],
-            outputs=[wp.from_torch(out_points.view(-1, 3), dtype=wp.vec3)],
-            stream=None if not position.is_cuda else wp.stream_from_torch(position.device),
-            device=wp.device_from_torch(position.device),
+            outputs=[(out_points.view(-1, 3), wp.vec3)],
+            torch_device=position.device,
+            torch_stream=position.device if position.is_cuda else None,
         )
 
         return out_points
@@ -684,29 +684,21 @@ class TransformPoint(torch.autograd.Function):
         adj_quaternion = 0.0 * adj_quaternion
         adj_points = 0.0 * adj_points
 
-        wp_adj_out_points = wp.from_torch(grad_output.view(-1, 3).contiguous(), dtype=wp.vec3)
-        wp_adj_points = wp.from_torch(adj_points, dtype=wp.vec3)
-
-        wp_adj_position = wp.from_torch(adj_position, dtype=wp.vec3)
-        wp_adj_quat = wp.from_torch(adj_quaternion, dtype=wp.vec4)
-        stream = None
-        if position.is_cuda:
-            stream = wp.stream_from_torch(position.device)
-        wp.launch(
+        warp_launch_compat(
             kernel=compute_transform_point,
             dim=ctx.b * ctx.n,
             inputs=[
-                wp.from_torch(
-                    position.view(-1, 3).contiguous(), dtype=wp.vec3, grad=wp_adj_position
-                ),
-                wp.from_torch(quaternion.view(-1, 4).contiguous(), dtype=wp.vec4, grad=wp_adj_quat),
-                wp.from_torch(points.view(-1, 3).contiguous(), dtype=wp.vec3, grad=wp_adj_points),
+                (position.view(-1, 3).contiguous(), wp.vec3, (adj_position, wp.vec3)),
+                (quaternion.view(-1, 4).contiguous(), wp.vec4, (adj_quaternion, wp.vec4)),
+                (points.view(-1, 3).contiguous(), wp.vec3, (adj_points, wp.vec3)),
                 ctx.n,
                 ctx.b,
             ],
             outputs=[
-                wp.from_torch(
-                    out_points.view(-1, 3).contiguous(), dtype=wp.vec3, grad=wp_adj_out_points
+                (
+                    out_points.view(-1, 3).contiguous(),
+                    wp.vec3,
+                    (grad_output.view(-1, 3).contiguous(), wp.vec3),
                 ),
             ],
             adj_inputs=[
@@ -720,8 +712,8 @@ class TransformPoint(torch.autograd.Function):
                 None,
             ],
             adjoint=True,
-            stream=None if not grad_output.is_cuda else wp.stream_from_torch(grad_output.device),
-            device=wp.device_from_torch(grad_output.device),
+            torch_device=grad_output.device,
+            torch_stream=grad_output.device if grad_output.is_cuda else None,
         )
         g_p = g_q = g_pt = None
         if ctx.needs_input_grad[0]:
@@ -756,40 +748,40 @@ class BatchTransformPoint(torch.autograd.Function):
         ctx.b = b
         ctx.n = n
         if points.dtype == torch.float32:
-            wp.launch(
+            warp_launch_compat(
                 kernel=compute_batch_transform_point,
                 dim=b * n,
                 inputs=[
-                    wp.from_torch(
+                    (
                         position.detach().view(-1, 3).contiguous(),
-                        dtype=wp.types.vector(length=3, dtype=wp.float32),
+                        wp.types.vector(length=3, dtype=wp.float32),
                     ),
-                    wp.from_torch(quaternion.detach().view(-1, 4).contiguous(), dtype=wp.vec4),
-                    wp.from_torch(points.detach().view(-1, 3).contiguous(), dtype=wp.vec3),
+                    (quaternion.detach().view(-1, 4).contiguous(), wp.vec4),
+                    (points.detach().view(-1, 3).contiguous(), wp.vec3),
                     n,
                     b,
                 ],
-                outputs=[wp.from_torch(out_points.view(-1, 3).contiguous(), dtype=wp.vec3)],
-                stream=None if not position.is_cuda else wp.stream_from_torch(position.device),
-                device=wp.device_from_torch(position.device),
+                outputs=[(out_points.view(-1, 3).contiguous(), wp.vec3)],
+                torch_device=position.device,
+                torch_stream=position.device if position.is_cuda else None,
             )
         elif points.dtype == torch.float16:
-            wp.launch(
+            warp_launch_compat(
                 kernel=compute_batch_transform_point_fp16,
                 dim=b * n,
                 inputs=[
-                    wp.from_torch(
+                    (
                         position.detach().view(-1, 3).contiguous(),
-                        dtype=wp.types.vector(length=3, dtype=wp.float16),
+                        wp.types.vector(length=3, dtype=wp.float16),
                     ),
-                    wp.from_torch(quaternion.detach().view(-1, 4).contiguous(), dtype=wp.vec4h),
-                    wp.from_torch(points.detach().view(-1, 3).contiguous(), dtype=wp.vec3h),
+                    (quaternion.detach().view(-1, 4).contiguous(), wp.vec4h),
+                    (points.detach().view(-1, 3).contiguous(), wp.vec3h),
                     n,
                     b,
                 ],
-                outputs=[wp.from_torch(out_points.view(-1, 3).contiguous(), dtype=wp.vec3h)],
-                stream=None if not position.is_cuda else wp.stream_from_torch(position.device),
-                device=wp.device_from_torch(position.device),
+                outputs=[(out_points.view(-1, 3).contiguous(), wp.vec3h)],
+                torch_device=position.device,
+                torch_stream=position.device if position.is_cuda else None,
             )
         else:
             log_error("Unsupported dtype: " + str(points.dtype))
@@ -808,29 +800,23 @@ class BatchTransformPoint(torch.autograd.Function):
             adj_points,
         ) = ctx.saved_tensors
         init_warp()
-        wp_adj_out_points = wp.from_torch(grad_output.view(-1, 3).contiguous(), dtype=wp.vec3)
 
         adj_position = 0.0 * adj_position
         adj_quaternion = 0.0 * adj_quaternion
         adj_points = 0.0 * adj_points
 
-        wp_adj_points = wp.from_torch(adj_points.view(-1, 3), dtype=wp.vec3)
-        wp_adj_position = wp.from_torch(adj_position.view(-1, 3), dtype=wp.vec3)
-        wp_adj_quat = wp.from_torch(adj_quaternion.view(-1, 4), dtype=wp.vec4)
-        wp.launch(
+        warp_launch_compat(
             kernel=compute_batch_transform_point,
             dim=ctx.b * ctx.n,
             inputs=[
-                wp.from_torch(
-                    position.view(-1, 3).contiguous(), dtype=wp.vec3, grad=wp_adj_position
-                ),
-                wp.from_torch(quaternion.view(-1, 4).contiguous(), dtype=wp.vec4, grad=wp_adj_quat),
-                wp.from_torch(points.view(-1, 3).contiguous(), dtype=wp.vec3, grad=wp_adj_points),
+                (position.view(-1, 3).contiguous(), wp.vec3, (adj_position.view(-1, 3), wp.vec3)),
+                (quaternion.view(-1, 4).contiguous(), wp.vec4, (adj_quaternion.view(-1, 4), wp.vec4)),
+                (points.view(-1, 3).contiguous(), wp.vec3, (adj_points.view(-1, 3), wp.vec3)),
                 ctx.n,
                 ctx.b,
             ],
             outputs=[
-                wp.from_torch(out_points.view(-1, 3), dtype=wp.vec3, grad=wp_adj_out_points),
+                (out_points.view(-1, 3), wp.vec3, (grad_output.view(-1, 3).contiguous(), wp.vec3)),
             ],
             adj_inputs=[
                 None,
@@ -843,8 +829,8 @@ class BatchTransformPoint(torch.autograd.Function):
                 None,
             ],
             adjoint=True,
-            stream=None if not grad_output.is_cuda else wp.stream_from_torch(grad_output.device),
-            device=wp.device_from_torch(grad_output.device),
+            torch_device=grad_output.device,
+            torch_stream=grad_output.device if grad_output.is_cuda else None,
         )
         g_p = g_q = g_pt = None
         if ctx.needs_input_grad[0]:
@@ -902,21 +888,21 @@ class BatchTransformPose(torch.autograd.Function):
             adj_quaternion2,
         )
         ctx.b = b
-        wp.launch(
+        warp_launch_compat(
             kernel=compute_batch_pose_multipy,
             dim=b,
             inputs=[
-                wp.from_torch(position.detach().view(-1, 3).contiguous(), dtype=wp.vec3),
-                wp.from_torch(quaternion.detach().view(-1, 4).contiguous(), dtype=wp.vec4),
-                wp.from_torch(position2.detach().view(-1, 3).contiguous(), dtype=wp.vec3),
-                wp.from_torch(quaternion2.detach().view(-1, 4).contiguous(), dtype=wp.vec4),
+                (position.detach().view(-1, 3).contiguous(), wp.vec3),
+                (quaternion.detach().view(-1, 4).contiguous(), wp.vec4),
+                (position2.detach().view(-1, 3).contiguous(), wp.vec3),
+                (quaternion2.detach().view(-1, 4).contiguous(), wp.vec4),
             ],
             outputs=[
-                wp.from_torch(out_position.detach().view(-1, 3).contiguous(), dtype=wp.vec3),
-                wp.from_torch(out_quaternion.detach().view(-1, 4).contiguous(), dtype=wp.vec4),
+                (out_position.detach().view(-1, 3).contiguous(), wp.vec3),
+                (out_quaternion.detach().view(-1, 4).contiguous(), wp.vec4),
             ],
-            stream=None if not position.is_cuda else wp.stream_from_torch(position.device),
-            device=wp.device_from_torch(position.device),
+            torch_device=position.device,
+            torch_stream=position.device if position.is_cuda else None,
         )
 
         return out_position, out_quaternion
@@ -937,46 +923,42 @@ class BatchTransformPose(torch.autograd.Function):
         ) = ctx.saved_tensors
         init_warp()
 
-        wp_adj_out_position = wp.from_torch(
-            grad_out_position.view(-1, 3).contiguous(), dtype=wp.vec3
-        )
-        wp_adj_out_quaternion = wp.from_torch(
-            grad_out_quaternion.view(-1, 4).contiguous(), dtype=wp.vec4
-        )
-
         adj_position = 0.0 * adj_position
         adj_quaternion = 0.0 * adj_quaternion
         adj_position2 = 0.0 * adj_position2
         adj_quaternion2 = 0.0 * adj_quaternion2
 
-        wp_adj_position = wp.from_torch(adj_position.view(-1, 3), dtype=wp.vec3)
-        wp_adj_quat = wp.from_torch(adj_quaternion.view(-1, 4), dtype=wp.vec4)
-        wp_adj_position2 = wp.from_torch(adj_position2.view(-1, 3), dtype=wp.vec3)
-        wp_adj_quat2 = wp.from_torch(adj_quaternion2.view(-1, 4), dtype=wp.vec4)
-
-        wp.launch(
+        warp_launch_compat(
             kernel=compute_batch_pose_multipy,
             dim=ctx.b,
             inputs=[
-                wp.from_torch(
-                    position.view(-1, 3).contiguous(), dtype=wp.vec3, grad=wp_adj_position
+                (position.view(-1, 3).contiguous(), wp.vec3, (adj_position.view(-1, 3), wp.vec3)),
+                (
+                    quaternion.view(-1, 4).contiguous(),
+                    wp.vec4,
+                    (adj_quaternion.view(-1, 4), wp.vec4),
                 ),
-                wp.from_torch(quaternion.view(-1, 4).contiguous(), dtype=wp.vec4, grad=wp_adj_quat),
-                wp.from_torch(
-                    position2.view(-1, 3).contiguous(), dtype=wp.vec3, grad=wp_adj_position2
+                (
+                    position2.view(-1, 3).contiguous(),
+                    wp.vec3,
+                    (adj_position2.view(-1, 3), wp.vec3),
                 ),
-                wp.from_torch(
-                    quaternion2.view(-1, 4).contiguous(), dtype=wp.vec4, grad=wp_adj_quat2
+                (
+                    quaternion2.view(-1, 4).contiguous(),
+                    wp.vec4,
+                    (adj_quaternion2.view(-1, 4), wp.vec4),
                 ),
             ],
             outputs=[
-                wp.from_torch(
-                    out_position.view(-1, 3).contiguous(), dtype=wp.vec3, grad=wp_adj_out_position
+                (
+                    out_position.view(-1, 3).contiguous(),
+                    wp.vec3,
+                    (grad_out_position.view(-1, 3).contiguous(), wp.vec3),
                 ),
-                wp.from_torch(
+                (
                     out_quaternion.view(-1, 4).contiguous(),
-                    dtype=wp.vec4,
-                    grad=wp_adj_out_quaternion,
+                    wp.vec4,
+                    (grad_out_quaternion.view(-1, 4).contiguous(), wp.vec4),
                 ),
             ],
             adj_inputs=[
@@ -990,12 +972,8 @@ class BatchTransformPose(torch.autograd.Function):
                 None,
             ],
             adjoint=True,
-            stream=(
-                None
-                if not grad_out_position.is_cuda
-                else wp.stream_from_torch(grad_out_position.device)
-            ),
-            device=wp.device_from_torch(grad_out_position.device),
+            torch_device=grad_out_position.device,
+            torch_stream=grad_out_position.device if grad_out_position.is_cuda else None,
         )
         g_p1 = g_q1 = g_p2 = g_q2 = None
         if ctx.needs_input_grad[0]:
@@ -1054,21 +1032,21 @@ class TransformPose(torch.autograd.Function):
             adj_quaternion2,
         )
         ctx.b = b
-        wp.launch(
+        warp_launch_compat(
             kernel=compute_pose_multipy,
             dim=b,
             inputs=[
-                wp.from_torch(position.detach().view(-1, 3).contiguous(), dtype=wp.vec3),
-                wp.from_torch(quaternion.detach().view(-1, 4).contiguous(), dtype=wp.vec4),
-                wp.from_torch(position2.detach().view(-1, 3).contiguous(), dtype=wp.vec3),
-                wp.from_torch(quaternion2.detach().view(-1, 4).contiguous(), dtype=wp.vec4),
+                (position.detach().view(-1, 3).contiguous(), wp.vec3),
+                (quaternion.detach().view(-1, 4).contiguous(), wp.vec4),
+                (position2.detach().view(-1, 3).contiguous(), wp.vec3),
+                (quaternion2.detach().view(-1, 4).contiguous(), wp.vec4),
             ],
             outputs=[
-                wp.from_torch(out_position.detach().view(-1, 3).contiguous(), dtype=wp.vec3),
-                wp.from_torch(out_quaternion.detach().view(-1, 4).contiguous(), dtype=wp.vec4),
+                (out_position.detach().view(-1, 3).contiguous(), wp.vec3),
+                (out_quaternion.detach().view(-1, 4).contiguous(), wp.vec4),
             ],
-            stream=(None if not position.is_cuda else wp.stream_from_torch(position.device)),
-            device=wp.device_from_torch(position.device),
+            torch_device=position.device,
+            torch_stream=position.device if position.is_cuda else None,
         )
 
         return out_position, out_quaternion
@@ -1089,46 +1067,42 @@ class TransformPose(torch.autograd.Function):
         ) = ctx.saved_tensors
         init_warp()
 
-        wp_adj_out_position = wp.from_torch(
-            grad_out_position.view(-1, 3).contiguous(), dtype=wp.vec3
-        )
-        wp_adj_out_quaternion = wp.from_torch(
-            grad_out_quaternion.view(-1, 4).contiguous(), dtype=wp.vec4
-        )
-
         adj_position = 0.0 * adj_position
         adj_quaternion = 0.0 * adj_quaternion
         adj_position2 = 0.0 * adj_position2
         adj_quaternion2 = 0.0 * adj_quaternion2
 
-        wp_adj_position = wp.from_torch(adj_position.view(-1, 3), dtype=wp.vec3)
-        wp_adj_quat = wp.from_torch(adj_quaternion.view(-1, 4), dtype=wp.vec4)
-        wp_adj_position2 = wp.from_torch(adj_position2.view(-1, 3), dtype=wp.vec3)
-        wp_adj_quat2 = wp.from_torch(adj_quaternion2.view(-1, 4), dtype=wp.vec4)
-
-        wp.launch(
+        warp_launch_compat(
             kernel=compute_batch_pose_multipy,
             dim=ctx.b,
             inputs=[
-                wp.from_torch(
-                    position.view(-1, 3).contiguous(), dtype=wp.vec3, grad=wp_adj_position
+                (position.view(-1, 3).contiguous(), wp.vec3, (adj_position.view(-1, 3), wp.vec3)),
+                (
+                    quaternion.view(-1, 4).contiguous(),
+                    wp.vec4,
+                    (adj_quaternion.view(-1, 4), wp.vec4),
                 ),
-                wp.from_torch(quaternion.view(-1, 4).contiguous(), dtype=wp.vec4, grad=wp_adj_quat),
-                wp.from_torch(
-                    position2.view(-1, 3).contiguous(), dtype=wp.vec3, grad=wp_adj_position2
+                (
+                    position2.view(-1, 3).contiguous(),
+                    wp.vec3,
+                    (adj_position2.view(-1, 3), wp.vec3),
                 ),
-                wp.from_torch(
-                    quaternion2.view(-1, 4).contiguous(), dtype=wp.vec4, grad=wp_adj_quat2
+                (
+                    quaternion2.view(-1, 4).contiguous(),
+                    wp.vec4,
+                    (adj_quaternion2.view(-1, 4), wp.vec4),
                 ),
             ],
             outputs=[
-                wp.from_torch(
-                    out_position.view(-1, 3).contiguous(), dtype=wp.vec3, grad=wp_adj_out_position
+                (
+                    out_position.view(-1, 3).contiguous(),
+                    wp.vec3,
+                    (grad_out_position.view(-1, 3).contiguous(), wp.vec3),
                 ),
-                wp.from_torch(
+                (
                     out_quaternion.view(-1, 4).contiguous(),
-                    dtype=wp.vec4,
-                    grad=wp_adj_out_quaternion,
+                    wp.vec4,
+                    (grad_out_quaternion.view(-1, 4).contiguous(), wp.vec4),
                 ),
             ],
             adj_inputs=[
@@ -1141,12 +1115,8 @@ class TransformPose(torch.autograd.Function):
                 None,
                 None,
             ],
-            stream=(
-                None
-                if not grad_out_position.is_cuda
-                else wp.stream_from_torch(grad_out_position.device)
-            ),
-            device=wp.device_from_torch(grad_out_position.device),
+            torch_device=grad_out_position.device,
+            torch_stream=grad_out_position.device if grad_out_position.is_cuda else None,
             adjoint=True,
         )
         g_p1 = g_q1 = g_p2 = g_q2 = None
@@ -1195,19 +1165,19 @@ class PoseInverse(torch.autograd.Function):
             adj_quaternion,
         )
 
-        wp.launch(
+        warp_launch_compat(
             kernel=compute_pose_inverse,
             dim=b,
             inputs=[
-                wp.from_torch(position.detach().view(-1, 3).contiguous(), dtype=wp.vec3),
-                wp.from_torch(quaternion.detach().view(-1, 4).contiguous(), dtype=wp.vec4),
+                (position.detach().view(-1, 3).contiguous(), wp.vec3),
+                (quaternion.detach().view(-1, 4).contiguous(), wp.vec4),
             ],
             outputs=[
-                wp.from_torch(out_position.detach().view(-1, 3).contiguous(), dtype=wp.vec3),
-                wp.from_torch(out_quaternion.detach().view(-1, 4).contiguous(), dtype=wp.vec4),
+                (out_position.detach().view(-1, 3).contiguous(), wp.vec3),
+                (out_quaternion.detach().view(-1, 4).contiguous(), wp.vec4),
             ],
-            stream=(None if not position.is_cuda else wp.stream_from_torch(position.device)),
-            device=wp.device_from_torch(position.device),
+            torch_device=position.device,
+            torch_stream=position.device if position.is_cuda else None,
         )
 
         return out_position, out_quaternion
@@ -1224,36 +1194,30 @@ class PoseInverse(torch.autograd.Function):
         ) = ctx.saved_tensors
         init_warp()
 
-        wp_adj_out_position = wp.from_torch(
-            grad_out_position.view(-1, 3).contiguous(), dtype=wp.vec3
-        )
-        wp_adj_out_quaternion = wp.from_torch(
-            grad_out_quaternion.view(-1, 4).contiguous(), dtype=wp.vec4
-        )
-
         adj_position = 0.0 * adj_position
         adj_quaternion = 0.0 * adj_quaternion
 
-        wp_adj_position = wp.from_torch(adj_position.view(-1, 3), dtype=wp.vec3)
-        wp_adj_quat = wp.from_torch(adj_quaternion.view(-1, 4), dtype=wp.vec4)
-
-        wp.launch(
+        warp_launch_compat(
             kernel=compute_pose_inverse,
             dim=ctx.b,
             inputs=[
-                wp.from_torch(
-                    position.view(-1, 3).contiguous(), dtype=wp.vec3, grad=wp_adj_position
+                (position.view(-1, 3).contiguous(), wp.vec3, (adj_position.view(-1, 3), wp.vec3)),
+                (
+                    quaternion.view(-1, 4).contiguous(),
+                    wp.vec4,
+                    (adj_quaternion.view(-1, 4), wp.vec4),
                 ),
-                wp.from_torch(quaternion.view(-1, 4).contiguous(), dtype=wp.vec4, grad=wp_adj_quat),
             ],
             outputs=[
-                wp.from_torch(
-                    out_position.view(-1, 3).contiguous(), dtype=wp.vec3, grad=wp_adj_out_position
+                (
+                    out_position.view(-1, 3).contiguous(),
+                    wp.vec3,
+                    (grad_out_position.view(-1, 3).contiguous(), wp.vec3),
                 ),
-                wp.from_torch(
+                (
                     out_quaternion.view(-1, 4).contiguous(),
-                    dtype=wp.vec4,
-                    grad=wp_adj_out_quaternion,
+                    wp.vec4,
+                    (grad_out_quaternion.view(-1, 4).contiguous(), wp.vec4),
                 ),
             ],
             adj_inputs=[
@@ -1265,10 +1229,8 @@ class PoseInverse(torch.autograd.Function):
                 None,
             ],
             adjoint=True,
-            stream=(
-                None if not out_position.is_cuda else wp.stream_from_torch(out_position.device)
-            ),
-            device=wp.device_from_torch(out_position.device),
+            torch_device=out_position.device,
+            torch_stream=out_position.device if out_position.is_cuda else None,
         )
         g_p1 = g_q1 = None
         if ctx.needs_input_grad[0]:
@@ -1306,17 +1268,17 @@ class QuatToMatrix(torch.autograd.Function):
         )
         ctx.b = b
 
-        wp.launch(
+        warp_launch_compat(
             kernel=compute_quat_to_matrix,
             dim=b,
             inputs=[
-                wp.from_torch(quaternion.detach().view(-1, 4).contiguous(), dtype=wp.vec4),
+                (quaternion.detach().view(-1, 4).contiguous(), wp.vec4),
             ],
             outputs=[
-                wp.from_torch(out_mat.detach().view(-1, 3, 3).contiguous(), dtype=wp.mat33),
+                (out_mat.detach().view(-1, 3, 3).contiguous(), wp.mat33),
             ],
-            stream=(None if not quaternion.is_cuda else wp.stream_from_torch(quaternion.device)),
-            device=wp.device_from_torch(quaternion.device),
+            torch_device=quaternion.device,
+            torch_stream=quaternion.device if quaternion.is_cuda else None,
         )
 
         return out_mat
@@ -1330,23 +1292,19 @@ class QuatToMatrix(torch.autograd.Function):
         ) = ctx.saved_tensors
         init_warp()
 
-        wp_adj_out_mat = wp.from_torch(grad_out_mat.view(-1, 3, 3).contiguous(), dtype=wp.mat33)
-
         adj_quaternion[:] = 0.0 * adj_quaternion
 
-        wp_adj_quat = wp.from_torch(adj_quaternion.view(-1, 4), dtype=wp.vec4)
-
-        wp.launch(
+        warp_launch_compat(
             kernel=compute_quat_to_matrix,
             dim=ctx.b,
             inputs=[
-                wp.from_torch(quaternion.view(-1, 4).contiguous(), dtype=wp.vec4, grad=wp_adj_quat),
+                (quaternion.view(-1, 4).contiguous(), wp.vec4, (adj_quaternion.view(-1, 4), wp.vec4)),
             ],
             outputs=[
-                wp.from_torch(
+                (
                     out_mat.view(-1, 3, 3).contiguous(),
-                    dtype=wp.mat33,
-                    grad=wp_adj_out_mat,
+                    wp.mat33,
+                    (grad_out_mat.view(-1, 3, 3).contiguous(), wp.mat33),
                 ),
             ],
             adj_inputs=[
@@ -1356,10 +1314,8 @@ class QuatToMatrix(torch.autograd.Function):
                 None,
             ],
             adjoint=True,
-            stream=(
-                None if not grad_out_mat.is_cuda else wp.stream_from_torch(grad_out_mat.device)
-            ),
-            device=wp.device_from_torch(grad_out_mat.device),
+            torch_device=grad_out_mat.device,
+            torch_stream=grad_out_mat.device if grad_out_mat.is_cuda else None,
         )
         g_q1 = None
         if ctx.needs_input_grad[0]:
@@ -1395,17 +1351,17 @@ class MatrixToQuaternion(torch.autograd.Function):
         )
         ctx.b = b
 
-        wp.launch(
+        warp_launch_compat(
             kernel=compute_matrix_to_quat,
             dim=b,
             inputs=[
-                wp.from_torch(in_mat.detach().view(-1, 3, 3).contiguous(), dtype=wp.mat33),
+                (in_mat.detach().view(-1, 3, 3).contiguous(), wp.mat33),
             ],
             outputs=[
-                wp.from_torch(out_quaternion.detach().view(-1, 4).contiguous(), dtype=wp.vec4),
+                (out_quaternion.detach().view(-1, 4).contiguous(), wp.vec4),
             ],
-            stream=(None if not in_mat.is_cuda else wp.stream_from_torch(in_mat.device)),
-            device=wp.device_from_torch(in_mat.device),
+            torch_device=in_mat.device,
+            torch_stream=in_mat.device if in_mat.is_cuda else None,
         )
 
         return out_quaternion
@@ -1419,21 +1375,19 @@ class MatrixToQuaternion(torch.autograd.Function):
         ) = ctx.saved_tensors
         init_warp()
 
-        wp_adj_out_q = wp.from_torch(grad_out_q.view(-1, 4).contiguous(), dtype=wp.vec4)
-
         adj_mat = 0.0 * adj_mat
 
-        wp_adj_mat = wp.from_torch(adj_mat.view(-1, 3, 3), dtype=wp.mat33)
-
-        wp.launch(
+        warp_launch_compat(
             kernel=compute_matrix_to_quat,
             dim=ctx.b,
             inputs=[
-                wp.from_torch(in_mat.view(-1, 3, 3).contiguous(), dtype=wp.mat33, grad=wp_adj_mat),
+                (in_mat.view(-1, 3, 3).contiguous(), wp.mat33, (adj_mat.view(-1, 3, 3), wp.mat33)),
             ],
             outputs=[
-                wp.from_torch(
-                    out_quaternion.view(-1, 4).contiguous(), dtype=wp.vec4, grad=wp_adj_out_q
+                (
+                    out_quaternion.view(-1, 4).contiguous(),
+                    wp.vec4,
+                    (grad_out_q.view(-1, 4).contiguous(), wp.vec4),
                 ),
             ],
             adj_inputs=[
@@ -1443,8 +1397,8 @@ class MatrixToQuaternion(torch.autograd.Function):
                 None,
             ],
             adjoint=True,
-            stream=(None if not in_mat.is_cuda else wp.stream_from_torch(in_mat.device)),
-            device=wp.device_from_torch(in_mat.device),
+            torch_device=in_mat.device,
+            torch_stream=in_mat.device if in_mat.is_cuda else None,
         )
         g_q1 = None
         if ctx.needs_input_grad[0]:

@@ -15,7 +15,7 @@ import warp as wp
 
 # CuRobo
 from curobo.types.robot import JointState
-from curobo.util.warp import init_warp
+from curobo.util.warp import init_warp, warp_launch_compat
 
 wp.set_module_options({"fast_math": False})
 
@@ -151,26 +151,28 @@ def get_cuda_linear_interpolation(
     batch, int_horizon, dof = out_traj.position.shape
     horizon = raw_traj.position.shape[1]
 
-    wp.launch(
+    warp_launch_compat(
         kernel=linear_interpolate_trajectory_kernel,
         dim=batch * int_horizon * dof,
         inputs=[
-            wp.from_torch(raw_traj.position.view(-1)),
-            wp.from_torch(raw_traj.velocity.view(-1)),
-            wp.from_torch(raw_traj.acceleration.view(-1)),
-            wp.from_torch(raw_traj.jerk.view(-1)),
-            wp.from_torch(out_traj.position.view(-1)),
-            wp.from_torch(out_traj.velocity.view(-1)),
-            wp.from_torch(out_traj.acceleration.view(-1)),
-            wp.from_torch(out_traj.jerk.view(-1)),
-            wp.from_torch(opt_dt.view(-1)),
-            wp.from_torch(traj_tsteps.view(-1)),
+            (raw_traj.position.view(-1), None),
+            (raw_traj.velocity.view(-1), None),
+            (raw_traj.acceleration.view(-1), None),
+            (raw_traj.jerk.view(-1), None),
+            (out_traj.position.view(-1), None, None, True),
+            (out_traj.velocity.view(-1), None, None, True),
+            (out_traj.acceleration.view(-1), None, None, True),
+            (out_traj.jerk.view(-1), None, None, True),
+            (opt_dt.view(-1), None),
+            (traj_tsteps.view(-1), None),
             batch,
             horizon,
             dof,
             int_horizon,
             raw_dt,
         ],
-        stream=wp.stream_from_torch(raw_traj.position.device),
+        outputs=[],
+        torch_device=raw_traj.position.device,
+        torch_stream=raw_traj.position.device if raw_traj.position.is_cuda else None,
     )
     return out_traj

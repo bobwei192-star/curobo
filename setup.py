@@ -22,18 +22,30 @@ import sys
 
 # Third Party
 import setuptools
+import torch
 from torch.utils.cpp_extension import BuildExtension, CUDAExtension
 
-extra_cuda_args = {
-    "nvcc": [
-        "--threads=8",
-        "-O3",
-        "--ftz=true",
-        "--fmad=true",
-        "--prec-div=false",
-        "--prec-sqrt=false",
-    ]
-}
+if torch.version.hip is not None:
+    # HIP build (ROCm): PyTorch compiles the .cu sources with hipcc
+    # (clang-based), which rejects these NVCC-only flags. clang already
+    # enables fused multiply-add by default; the remaining flags only
+    # trade IEEE strictness for speed, so dropping them is safe.
+    extra_cuda_args = {
+        "nvcc": [
+            "-O3",
+        ]
+    }
+else:
+    extra_cuda_args = {
+        "nvcc": [
+            "--threads=8",
+            "-O3",
+            "--ftz=true",
+            "--fmad=true",
+            "--prec-div=false",
+            "--prec-sqrt=false",
+        ]
+    }
 
 if sys.platform == "win32":
     extra_cuda_args["nvcc"].append("--allow-unsupported-compiler")

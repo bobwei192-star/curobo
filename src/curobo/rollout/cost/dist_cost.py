@@ -20,7 +20,12 @@ import warp as wp
 # CuRobo
 from curobo.util.logger import log_error, log_warn
 from curobo.util.torch_utils import get_cache_fn_decorator, get_torch_jit_decorator
-from curobo.util.warp import init_warp, is_runtime_warp_kernel_enabled, warp_support_kernel_key
+from curobo.util.warp import (
+    init_warp,
+    is_runtime_warp_kernel_enabled,
+    warp_launch_compat,
+    warp_support_kernel_key,
+)
 
 # Local Folder
 from .cost_base import CostBase, CostConfig
@@ -248,28 +253,28 @@ class L2DistFunction(torch.autograd.Function):
         out_cost_v,
         out_gp,
     ):
-        wp_device = wp.device_from_torch(pos.device)
         b, h, dof = pos.shape
         requires_grad = pos.requires_grad
-        wp.launch(
+        warp_launch_compat(
             kernel=forward_l2_warp,
             dim=b * h * dof,
             inputs=[
-                wp.from_torch(pos.detach().reshape(-1), dtype=wp.float32),
-                wp.from_torch(target.view(-1), dtype=wp.float32),
-                wp.from_torch(target_idx.view(-1), dtype=wp.int32),
-                wp.from_torch(weight, dtype=wp.float32),
-                wp.from_torch(run_weight.view(-1), dtype=wp.float32),
-                wp.from_torch(vec_weight.view(-1), dtype=wp.float32),
-                wp.from_torch(out_cost_v.view(-1), dtype=wp.float32),
-                wp.from_torch(out_gp.view(-1), dtype=wp.float32),
+                (pos.detach().reshape(-1), wp.float32),
+                (target.view(-1), wp.float32),
+                (target_idx.view(-1), wp.int32),
+                (weight, wp.float32),
+                (run_weight.view(-1), wp.float32),
+                (vec_weight.view(-1), wp.float32),
+                (out_cost_v.view(-1), wp.float32, None, True),
+                (out_gp.view(-1), wp.float32, None, True),
                 requires_grad,
                 b,
                 h,
                 dof,
             ],
-            device=wp_device,
-            stream=wp.stream_from_torch(pos.device),
+            outputs=[],
+            torch_device=pos.device,
+            torch_stream=pos.device if pos.is_cuda else None,
         )
 
         cost = torch.sum(out_cost_v, dim=-1)
@@ -302,27 +307,27 @@ class L2DistLoopFunction(torch.autograd.Function):
         out_gp,
         l2_dof_kernel,
     ):
-        wp_device = wp.device_from_torch(pos.device)
         b, h, dof = pos.shape
-        wp.launch(
+        warp_launch_compat(
             kernel=l2_dof_kernel,
             dim=b * h,
             inputs=[
-                wp.from_torch(pos.detach().view(-1).contiguous(), dtype=wp.float32),
-                wp.from_torch(target.view(-1), dtype=wp.float32),
-                wp.from_torch(target_idx.view(-1), dtype=wp.int32),
-                wp.from_torch(weight, dtype=wp.float32),
-                wp.from_torch(run_weight.view(-1), dtype=wp.float32),
-                wp.from_torch(vec_weight.view(-1), dtype=wp.float32),
-                wp.from_torch(out_cost.view(-1), dtype=wp.float32),
-                wp.from_torch(out_gp.view(-1), dtype=wp.float32),
+                (pos.detach().view(-1).contiguous(), wp.float32),
+                (target.view(-1), wp.float32),
+                (target_idx.view(-1), wp.int32),
+                (weight, wp.float32),
+                (run_weight.view(-1), wp.float32),
+                (vec_weight.view(-1), wp.float32),
+                (out_cost.view(-1), wp.float32, None, True),
+                (out_gp.view(-1), wp.float32, None, True),
                 pos.requires_grad,
                 b,
                 h,
                 dof,
             ],
-            device=wp_device,
-            stream=wp.stream_from_torch(pos.device),
+            outputs=[],
+            torch_device=pos.device,
+            torch_stream=pos.device if pos.is_cuda else None,
         )
 
         ctx.save_for_backward(out_gp)
